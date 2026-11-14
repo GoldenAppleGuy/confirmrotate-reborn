@@ -1,11 +1,14 @@
-// ConfirmRotate Reborn - asks before the screen rotates (a modern take on ConfirmRotate, iOS 15 to 17).
+// ConfirmRotate Reborn - asks before the screen rotates (a modern take on ConfirmRotate, iOS 15 to 26).
 //
 // The tweak holds the screen in its current orientation, so it stays put when the phone is turned. A
 // button then appears, turned to match the new physical orientation; tapping it moves the hold there,
 // which rotates the screen. How the hold works depends on the iOS version:
-// - iOS 17: orientation is decided by SpringBoard's traits pipeline, which reads the device orientation
-//   from SBTraitsEmbeddedDisplayPipelineManager -inputs. The tweak replaces that orientation with the held
-//   one, and asks the pipeline to run again when the hold moves.
+// - iOS 17 (also 18 and 26): orientation is decided by SpringBoard's traits pipeline, which reads the
+//   device orientation from SBTraitsEmbeddedDisplayPipelineManager -inputs. The tweak replaces that
+//   orientation with the held one, and asks the pipeline to run again when the hold moves.
+// - iOS 16 (an earlier version of the pipeline, whose inputs carry no device orientation): a turn reaches
+//   -[SBTraitsEmbeddedDisplayPipelineManager accelerometer:didChangeDeviceOrientation:]. While holding,
+//   the held orientation is passed on instead; moving the hold calls it with the new one.
 // - iOS 15 (the older path, without that pipeline): every orientation change reaches SpringBoard through
 //   -[SpringBoard _deviceOrientationChanged:]. While holding, only the held orientation is let through;
 //   moving the hold passes the new orientation through it.
@@ -16,6 +19,7 @@
 //
 // The Control Center lock still wins: while it is on, nothing is held and no button shows.
 // Settings: TweakSettings or Settings > ConfirmRotate Reborn (domain com.goldenappleguy.confirmrotatereborn).
+// Commands from other tools (RemoteCompanion's add-on) arrive as Darwin notifications: see CR_NOTE_*.
 
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
@@ -439,7 +443,8 @@ static NSString *CRLocalized(NSString *key) {
     static NSBundle *bundle;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        bundle = [NSBundle bundleWithPath:[CRJailbreakRoot() stringByAppendingPathComponent:@"Library/PreferenceBundles/ConfirmRotateRebornPrefs.bundle"]];
+        // Appended as text: on rootful the root is "", and appending a path component to "" gives a relative path
+        bundle = [NSBundle bundleWithPath:[CRJailbreakRoot() stringByAppendingString:@"/Library/PreferenceBundles/ConfirmRotateRebornPrefs.bundle"]];
     });
     return bundle ? [bundle localizedStringForKey:key value:key table:@"Tweak"] : key;
 }
@@ -482,8 +487,6 @@ static UIInterfaceOrientation CRActiveOrientation(void) {
     return UIInterfaceOrientationPortrait;
 }
 
-// Makes a changed hold take effect without the phone moving: iOS 17 runs the traits pipeline again;
-// the iOS 16 path passes the orientation through the pipeline manager's accelerometer callback; the iOS 15 path passes the orientation SpringBoard should now have (the held one, or the physical
 // For the log: whether the traits pipeline is set up to receive turns (private API, so only
 // boolean getters that exist are called)
 static NSString *CRBoolGetter(id object, NSString *name) {
@@ -513,7 +516,10 @@ static NSString *CRPipelineState(void) {
     return [parts componentsJoinedByString:@", "];
 }
 
-// one when not holding) through _deviceOrientationChanged:.
+// Makes a changed hold take effect without the phone moving: iOS 17 runs the traits pipeline again;
+// the iOS 16 path passes the orientation through the pipeline manager's accelerometer callback; the
+// iOS 15 path passes the orientation SpringBoard should now have (the held one, or the physical one when
+// not holding) through _deviceOrientationChanged:.
 static void CRRequestArbitration(void) {
     if (gPipelineEvents) {
         long long orientation = (gHolding && !gExcluded) ? gHeld : gRawDevice;
@@ -740,6 +746,18 @@ static void CRConfirm(CRButtonEvent how) {
     CRRotateTo(target);
 }
 
+// Adds an app to the blacklist or takes it off: saved, in effect at once (gBlacklistApps), and the
+// settings page and the tweak's own observer are told, as a change from the settings page would be
+static void CRSetBlacklisted(NSString *app, BOOL add) {
+    NSMutableArray *list = [gBlacklistApps.allObjects mutableCopy] ?: [NSMutableArray array];
+    [list removeObject:app];
+    if (add) [list addObject:app];
+    CFPreferencesSetAppValue(CFSTR("BlacklistApps"), (__bridge CFArrayRef)list, CR_PREFS_DOMAIN);
+    CFPreferencesAppSynchronize(CR_PREFS_DOMAIN);
+    gBlacklistApps = [NSSet setWithArray:list];
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR(CR_PREFS_CHANGED), NULL, NULL, YES);
+}
+
 // Long press: rotate, and add the front app to the blacklist so it rotates freely from now on
 static void CRConfirmAndBlacklist(void) {
     if (!gShown) return;
@@ -747,14 +765,8 @@ static void CRConfirmAndBlacklist(void) {
         CRConfirm(CRButtonRotated);
         return;
     }
-    CRLogInfo(@"long press: rotating and blacklisting %@", gFrontBundle);
-    NSMutableArray *list = [gBlacklistApps.allObjects mutableCopy];
-    if (![list containsObject:gFrontBundle]) [list addObject:gFrontBundle];
-    CFPreferencesSetAppValue(CFSTR("BlacklistApps"), (__bridge CFArrayRef)list, CR_PREFS_DOMAIN);
-    CFPreferencesAppSynchronize(CR_PREFS_DOMAIN);
-    gBlacklistApps = [NSSet setWithArray:list];
-    // Tell the settings page (its count), as a settings change from there would
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR(CR_PREFS_CHANGED), NULL, NULL, YES);
+    CRLogInfo(@"long press: rotating and blacklisting the app");
+    CRSetBlacklisted(gFrontBundle, YES);
 
     if (gHaptics) [[[UINotificationFeedbackGenerator alloc] init] notificationOccurred:UINotificationFeedbackTypeSuccess];
     gHideReason = CRButtonRotated;
@@ -969,11 +981,11 @@ static void CRShow(UIDeviceOrientation device, UIInterfaceOrientation target) {
 }
 
 static void CRLogPrefs(void) {
-    CRLogInfo(@"settings: enabled=%d appSwitch=%d size=%.0f opacity=%.2f color=%@ background=%@ theme=%ld show=%.1f hide=%.0f auto=%.0f cancel=%d haptics=%d always=%@ white=%@ black=%@ (front %@, excluded %d)",
+    CRLogInfo(@"settings: enabled=%d appSwitch=%d size=%.0f opacity=%.2f color=%@ background=%@ theme=%ld show=%.1f hide=%.0f auto=%.0f cancel=%d haptics=%d apps: always %lu, whitelist %lu, blacklist %lu (front: %@, excluded %d)",
           gEnabled, gPortraitOnAppSwitch, gButtonSize, gButtonOpacity, [gIconColor isEqualToString:@"Custom"] ? gIconCustomColor : gIconColor,
           [gBackground isEqualToString:@"Custom"] ? gBackgroundColor : gBackground, (long)gTheme, gShowAfter, gHideAfter, gAutoRotateAfter, gTapToCancel, gHaptics,
-          [gAlwaysShowApps.allObjects componentsJoinedByString:@","], [gWhitelistApps.allObjects componentsJoinedByString:@","],
-          [gBlacklistApps.allObjects componentsJoinedByString:@","], gFrontBundle, gExcluded);
+          (unsigned long)gAlwaysShowApps.count, (unsigned long)gWhitelistApps.count, (unsigned long)gBlacklistApps.count,
+          gFrontBundle.length ? @"an app" : @"home screen", gExcluded);
 }
 
 // The front app right now, from SpringBoard's foreground scenes ("" for the home screen)
@@ -1013,7 +1025,15 @@ static NSString *CRCurrentFrontBundle(void) {
 }
 
 - (void)prefsChanged {
+    BOOL wasEnabled = gEnabled;
     CRLoadPrefs();
+    // Switching the tweak off, or on again (Settings, Control Center, a command), ends a pause
+    if (gPaused && (!gEnabled || !wasEnabled)) {
+        CRLogInfo(@"pause ends: turned %@", gEnabled ? @"on" : @"off");
+        gPaused = NO;
+        gPauseUntilSwitch = NO;
+        gPauseToken++;
+    }
     CRPublishEnabled(NO);
     if (CRSetFrontBundle(gFrontBundle)) {
         if (gExcluded) CRHide(NO);
@@ -1151,21 +1171,16 @@ static void CRPauseCommand(uint64_t minutes) {
     CRPostState(CR_EVENT_RESULT, CRResultPaused, NO);
 }
 
-// Adds the front app to the blacklist or takes it off; the settings change does the rest (prefsChanged)
+// Adds the front app to the blacklist or takes it off; prefsChanged does the rest
 static void CRBlacklistCommand(uint64_t mode) {
     NSString *app = gFrontBundle;
     if (app.length == 0) {
         CRPostState(CR_EVENT_RESULT, CRResultNoApp, NO);
         return;
     }
-    NSMutableArray *list = [gBlacklistApps.allObjects mutableCopy];
-    BOOL add = mode == 2 ? ![list containsObject:app] : mode == 1;
-    [list removeObject:app];
-    if (add) [list addObject:app];
-    CRLogInfo(@"command: %@ %@ %@ the blacklist", add ? @"adding" : @"removing", app, add ? @"to" : @"from");
-    CFPreferencesSetAppValue(CFSTR("BlacklistApps"), (__bridge CFArrayRef)list, CR_PREFS_DOMAIN);
-    CFPreferencesAppSynchronize(CR_PREFS_DOMAIN);
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR(CR_PREFS_CHANGED), NULL, NULL, YES);
+    BOOL add = mode == 2 ? ![gBlacklistApps containsObject:app] : mode == 1;
+    CRLogInfo(@"command: %@ the front app %@ the blacklist", add ? @"adding" : @"removing", add ? @"to" : @"from");
+    CRSetBlacklisted(app, add);
     CRPostState(CR_EVENT_RESULT, add ? CRResultAdded : CRResultRemoved, NO);
 }
 
@@ -1600,9 +1615,15 @@ static void CRMarkStable(void) {
     CRWriteGuard(0, 0);
 }
 
-// Settings > Diagnostics > Try Again: respring (works even while the tweak is paused)
+// Settings > Diagnostics > Try Again: respring (works even while the tweak is paused). Any app can post
+// a Darwin notification, so this only acts once Try Again has removed the crash guard's file, which an
+// app can't do: otherwise an app could make SpringBoard relaunch over and over.
 static void CRRespringRequested(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef info) {
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (access(CR_GUARD_FILE, F_OK) == 0) {
+            CRLogInfo(@"respring request ignored: the crash guard's file is still there");
+            return;
+        }
         CRLogInfo(@"respring requested from settings");
         id springBoard = [UIApplication sharedApplication];
         if ([springBoard respondsToSelector:@selector(_relaunchSpringBoardNow)]) [springBoard performSelector:@selector(_relaunchSpringBoardNow)];

@@ -8,6 +8,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <sys/sysctl.h>
+#import <notify.h>
 #import "../CRButtonLook.h"
 
 #ifndef CR_VERSION
@@ -394,6 +395,14 @@ static void CRSettingsChanged(CFNotificationCenterRef center, void *observer, CF
     NSString *state = status[@"state"];
     CFPreferencesAppSynchronize(CR_DOMAIN);
     NSNumber *enabled = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("Enabled"), CR_DOMAIN));
+    // Paused by a command (RemoteCompanion): the tweak keeps 0 off, 1 on, 2 paused as this notification's state
+    uint64_t running = 1;
+    int token;
+    if (notify_register_check("com.goldenappleguy.confirmrotatereborn/enabled", &token) == NOTIFY_STATUS_OK) {
+        notify_get_state(token, &running);
+        notify_cancel(token);
+    }
+    if ([state isEqual:@"active"] && running == 2 && !(enabled && !enabled.boolValue)) return CRLocalized(@"Paused");
     if ([state isEqual:@"active"]) return CRLocalized(enabled && !enabled.boolValue ? @"Off" : @"Active");
     if ([state isEqual:@"paused"]) return CRLocalized(@"Paused");
     if ([state isEqual:@"unsupported"]) return CRLocalized(@"Unsupported");
@@ -419,7 +428,7 @@ static void CRSettingsChanged(CFNotificationCenterRef center, void *observer, CF
 
 // Jailbreak and tweak support packages for the report, by name and version - never the list of installed tweaks
 static NSString *CRPackageReport(void) {
-    NSString *status = [NSString stringWithContentsOfFile:[CRJailbreakRoot() stringByAppendingPathComponent:@"var/lib/dpkg/status"] encoding:NSUTF8StringEncoding error:nil];
+    NSString *status = [NSString stringWithContentsOfFile:[CRJailbreakRoot() stringByAppendingString:@"/var/lib/dpkg/status"] encoding:NSUTF8StringEncoding error:nil];
     NSRegularExpression *support = [NSRegularExpression regularExpressionWithPattern:@"dopamine|palera1n|nathanlr|serotonin|xina|roothide|ellekit|libhooker|substitute|mobilesubstrate|preferenceloader|altlist|ccsupport|choicy" options:NSRegularExpressionCaseInsensitive error:nil];
     NSMutableArray *lines = [NSMutableArray array];
     for (NSString *entry in [status componentsSeparatedByString:@"\n\n"]) {
@@ -433,6 +442,17 @@ static NSString *CRPackageReport(void) {
         [lines addObject:[NSString stringWithFormat:@"  %@ %@", fields[@"Name"] ?: package, fields[@"Version"] ?: @"?"]];
     }
     return [NSString stringWithFormat:@"Jailbreak and tweak support:\n%@\n", [[lines sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)] componentsJoinedByString:@"\n"]];
+}
+
+// Detailed Logging names the apps it sees (app switches, their orientations). The report keeps Apple's
+// own and this tweak's IDs, and replaces any other bundle ID with "<app>".
+static NSString *CRWithoutAppIDs(NSString *text) {
+    static NSRegularExpression *bundleID;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        bundleID = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\w.-])(?!com\\.apple\\.|com\\.goldenappleguy\\.)[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z0-9-]+){2,}\\b" options:0 error:nil];
+    });
+    return [bundleID stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0, text.length) withTemplate:@"<app>"];
 }
 
 // Share Log: a report with what is needed to look into a problem, through the share sheet
@@ -457,7 +477,8 @@ static NSString *CRPackageReport(void) {
     NSDictionary *settings = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, CR_DOMAIN, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
     for (NSString *key in [settings.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         id value = settings[key];
-        NSString *text = [value isKindOfClass:[NSArray class]] ? [NSString stringWithFormat:@"[%@]", [value componentsJoinedByString:@", "]] : [value description];
+        // App lists by count only: which apps someone has is private
+        NSString *text = [value isKindOfClass:[NSArray class]] ? [NSString stringWithFormat:@"%lu apps", (unsigned long)[value count]] : [value description];
         [report appendFormat:@"  %@ = %@\n", key, [text stringByReplacingOccurrencesOfString:@"\n" withString:@" "]];
     }
 
@@ -465,7 +486,8 @@ static NSString *CRPackageReport(void) {
     [report appendString:CRPackageReport()];
 
     [report appendString:@"\nLog:\n"];
-    [report appendString:[NSString stringWithContentsOfFile:CR_LOG_FILE encoding:NSUTF8StringEncoding error:nil] ?: @"(no log yet)\n"];
+    NSString *log = [NSString stringWithContentsOfFile:CR_LOG_FILE encoding:NSUTF8StringEncoding error:nil];
+    [report appendString:log ? CRWithoutAppIDs(log) : @"(no log yet)\n"];
 
     NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:@"ConfirmRotateReborn"];
     [[NSFileManager defaultManager] removeItemAtPath:folder error:nil];
