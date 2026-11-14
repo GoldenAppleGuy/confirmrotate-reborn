@@ -24,10 +24,29 @@
 #import <sys/sysctl.h>
 #import <objc/message.h>
 #import <sys/stat.h>
+#import <notify.h>
 #import "CRButtonLook.h"
 
 #define CR_PREFS_DOMAIN CFSTR("com.goldenappleguy.confirmrotatereborn")
 #define CR_PREFS_CHANGED "com.goldenappleguy.confirmrotatereborn/changed"
+
+// Commands and state as Darwin notifications, for RemoteCompanion's add-on (confirmrotate.json) or any
+// other tool. Commands carry their argument in the notification's state.
+#define CR_NOTE_SET_ENABLED "com.goldenappleguy.confirmrotatereborn/set.enabled" // 0 off, 1 on, 2 toggle
+#define CR_NOTE_ROTATE "com.goldenappleguy.confirmrotatereborn/rotate"         // 0 as the phone is held, 1 portrait, 2 landscape
+#define CR_NOTE_PAUSE "com.goldenappleguy.confirmrotatereborn/pause"           // minutes; 0 until the next app switch
+#define CR_NOTE_RESUME "com.goldenappleguy.confirmrotatereborn/resume"
+#define CR_NOTE_HIDE "com.goldenappleguy.confirmrotatereborn/hide"             // hides the button
+#define CR_NOTE_SET_BLACKLIST "com.goldenappleguy.confirmrotatereborn/set.blacklist" // front app: 0 remove, 1 add, 2 toggle
+// Posted by the tweak
+#define CR_STATE_ENABLED "com.goldenappleguy.confirmrotatereborn/enabled"     // 0 off, 1 on, 2 paused (kept as state)
+#define CR_STATE_SHOWING "com.goldenappleguy.confirmrotatereborn/showing"     // 0 / 1: the button is on screen (kept as state)
+#define CR_EVENT_BUTTON "com.goldenappleguy.confirmrotatereborn/button"       // see CRButtonEvent
+#define CR_EVENT_ROTATED "com.goldenappleguy.confirmrotatereborn/rotated"     // the tweak rotated the screen: 1 portrait, 2 landscape
+#define CR_EVENT_RESULT "com.goldenappleguy.confirmrotatereborn/result"       // reply to a command, see CRResult
+typedef NS_ENUM(uint64_t, CRButtonEvent) { CRButtonShown = 1, CRButtonRotated, CRButtonAutoRotated, CRButtonCancelled, CRButtonHidden };
+typedef NS_ENUM(uint64_t, CRResult) { CRResultRotated = 1, CRResultAlready, CRResultUnsupported, CRResultInactive,
+                                      CRResultAdded, CRResultRemoved, CRResultNoApp, CRResultPaused, CRResultResumed, CRResultOff, CRResultOn };
 #ifndef CR_VERSION
 #define CR_VERSION "?"
 #endif
@@ -303,8 +322,38 @@ static NSSet<NSString *> *gBlacklistApps;  // apps the tweak leaves alone (they 
 static NSString *gFrontBundle = @"";       // front app ("" for the home screen)
 static BOOL gExcluded;                     // front app is outside the whitelist or in the blacklist
 
+// Paused from a command: acts as off until gPauseToken's timer ends it, or the next app switch
+static BOOL gPaused;
+static BOOL gPauseUntilSwitch;
+static NSUInteger gPauseToken;
+
 static BOOL CREnabled(void) {
-    return gEnabled;
+    return gEnabled && !gPaused;
+}
+
+// Posts a notification with a state. Names whose state should stay readable (conditions) keep a
+// registration open; one-off events let it go once posted.
+static void CRPostState(const char *name, uint64_t state, BOOL keep) {
+    static NSMutableDictionary<NSString *, NSNumber *> *kept;
+    if (!kept) kept = [NSMutableDictionary dictionary];
+    NSString *key = @(name);
+    int token = kept[key].intValue;
+    if (!kept[key]) {
+        if (notify_register_check(name, &token) != NOTIFY_STATUS_OK) return;
+        if (keep) kept[key] = @(token);
+    }
+    notify_set_state(token, state);
+    notify_post(name);
+    if (!keep) notify_cancel(token);
+}
+
+// 0 off, 1 on, 2 paused; posted when it changes (or always with announce)
+static void CRPublishEnabled(BOOL announce) {
+    static uint64_t last = UINT64_MAX;
+    uint64_t state = !gEnabled ? 0 : gPaused ? 2 : 1;
+    if (!announce && state == last) return;
+    last = state;
+    CRPostState(CR_STATE_ENABLED, state, YES);
 }
 
 static double CRPrefNumber(CFStringRef key, double fallback, double min, double max) {
@@ -634,11 +683,18 @@ static void CRScheduleHide(NSTimeInterval delay) {
     });
 }
 
+// Why the button is going, for the button event (CRButtonHidden unless set just before CRHide; 0 says nothing)
+static CRButtonEvent gHideReason = CRButtonHidden;
+
 static void CRHide(BOOL animated) {
     gHideToken++;
     CRCancelAutoRotate();
+    CRButtonEvent reason = gHideReason;
+    gHideReason = CRButtonHidden;
     if (!gShown) return;
     gShown = NO;
+    CRPostState(CR_STATE_SHOWING, 0, YES);
+    if (reason) CRPostState(CR_EVENT_BUTTON, reason, NO);
     UIView *button = gButton;
     CRWindow *window = gWindow;
     void (^finish)(void) = ^{
@@ -658,12 +714,9 @@ static void CRHide(BOOL animated) {
     }
 }
 
-static void CRConfirm(void) {
-    if (!gShown) return;
-    CRLogInfo(@"confirmed: rotating to %ld", (long)gTarget);
-    CRHaptic(UIImpactFeedbackStyleMedium);
-    UIInterfaceOrientation target = gTarget;
-    CRHide(YES);
+// Moves the hold to an orientation, which rotates the screen
+static void CRRotateTo(UIInterfaceOrientation target) {
+    CRPostState(CR_EVENT_ROTATED, UIInterfaceOrientationIsLandscape(target) ? 2 : 1, NO);
     if (gHolding && gHeld == target && CRActiveOrientation() != target) {
         // Already holding the target, but the app turned the screen away from it by itself: hold what the
         // screen shows first, then the target, so the app sees the phone turn again
@@ -676,11 +729,22 @@ static void CRConfirm(void) {
     CRHold(target);
 }
 
+// Tap (CRButtonRotated) or auto-rotate (CRButtonAutoRotated)
+static void CRConfirm(CRButtonEvent how) {
+    if (!gShown) return;
+    CRLogInfo(@"confirmed: rotating to %ld", (long)gTarget);
+    CRHaptic(UIImpactFeedbackStyleMedium);
+    UIInterfaceOrientation target = gTarget;
+    gHideReason = how;
+    CRHide(YES);
+    CRRotateTo(target);
+}
+
 // Long press: rotate, and add the front app to the blacklist so it rotates freely from now on
 static void CRConfirmAndBlacklist(void) {
     if (!gShown) return;
     if (gFrontBundle.length == 0) { // home screen: nothing to add
-        CRConfirm();
+        CRConfirm(CRButtonRotated);
         return;
     }
     CRLogInfo(@"long press: rotating and blacklisting %@", gFrontBundle);
@@ -693,6 +757,7 @@ static void CRConfirmAndBlacklist(void) {
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR(CR_PREFS_CHANGED), NULL, NULL, YES);
 
     if (gHaptics) [[[UINotificationFeedbackGenerator alloc] init] notificationOccurred:UINotificationFeedbackTypeSuccess];
+    gHideReason = CRButtonRotated;
     CRHide(YES);
     CRSetFrontBundle(gFrontBundle); // now excluded: the pipeline gets the physical orientation again
     CRRequestArbitration();
@@ -711,10 +776,11 @@ static void CRConfirmAndBlacklist(void) {
         if (!gShown) return;
         CRLog(@"cancelled");
         CRHaptic(UIImpactFeedbackStyleLight);
+        gHideReason = CRButtonCancelled;
         CRHide(YES);
         return;
     }
-    CRConfirm();
+    CRConfirm(CRButtonRotated);
 }
 
 - (void)longPressed:(UILongPressGestureRecognizer *)gesture {
@@ -743,6 +809,8 @@ static void CRConfirmAndBlacklist(void) {
                 CRLog(@"swiped away");
                 gShown = NO;
                 gHideToken++;
+                CRPostState(CR_STATE_SHOWING, 0, YES);
+                CRPostState(CR_EVENT_BUTTON, CRButtonCancelled, NO);
                 CRWindow *window = gWindow;
                 [UIView animateWithDuration:0.2 animations:^{
                     button.center = CGPointMake(button.center.x + dx * 300, button.center.y + dy * 300);
@@ -818,7 +886,7 @@ static void CRStartAutoRotate(UIView *button) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(gAutoRotateAfter * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (token != gAutoToken || !gShown) return;
         CRLog(@"auto-rotate");
-        CRConfirm();
+        CRConfirm(CRButtonAutoRotated);
     });
 }
 
@@ -826,7 +894,10 @@ static void CRShow(UIDeviceOrientation device, UIInterfaceOrientation target) {
     UIWindowScene *scene = CRWindowScene();
     if (!scene) return;
 
-    if (gShown) CRHide(NO);
+    if (gShown) {
+        gHideReason = 0; // replaced at once: no hidden event
+        CRHide(NO);
+    }
 
     if (!gWindow) {
         gWindow = [[CRWindow alloc] initWithWindowScene:scene];
@@ -883,6 +954,8 @@ static void CRShow(UIDeviceOrientation device, UIInterfaceOrientation target) {
     gButton = button;
     gTarget = target;
     gShown = YES;
+    CRPostState(CR_STATE_SHOWING, 1, YES);
+    CRPostState(CR_EVENT_BUTTON, CRButtonShown, NO);
     // Tappable from its first frame: UIKit otherwise ignores touches on a view while it animates
     [UIView animateWithDuration:0.12 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
         button.alpha = gButtonOpacity;
@@ -933,12 +1006,15 @@ static NSString *CRCurrentFrontBundle(void) {
     CRLogPrefs();
     if (CREnabled() && !CRUserLocked()) CRHold(CRActiveOrientation());
     gStarted = YES;
+    CRPostState(CR_STATE_SHOWING, 0, YES);
+    CRPublishEnabled(YES);
     CRLogInfo(@"started (%@ method, rotation lock %@, orientation %ld%@)", gLegacy ? @"iOS 15" : gPipelineEvents ? @"iOS 16" : @"iOS 17",
               CRUserLocked() ? @"on" : @"off", (long)gRawDevice, gLegacy ? @"" : [@"; pipeline: " stringByAppendingString:CRPipelineState()]);
 }
 
 - (void)prefsChanged {
     CRLoadPrefs();
+    CRPublishEnabled(NO);
     if (CRSetFrontBundle(gFrontBundle)) {
         if (gExcluded) CRHide(NO);
         CRRequestArbitration();
@@ -989,6 +1065,130 @@ static NSString *CRCurrentFrontBundle(void) {
     }
 }
 @end
+
+// Commands (CR_NOTE_*), on the main queue. Each answers on CR_EVENT_RESULT.
+
+static void CRResume(NSString *why) {
+    if (!gPaused) return;
+    CRLogInfo(@"pause ends: %@", why);
+    gPaused = NO;
+    gPauseUntilSwitch = NO;
+    gPauseToken++;
+    CRPublishEnabled(NO);
+    if (gStarted && CREnabled() && !CRUserLocked()) {
+        CRHold(CRActiveOrientation());
+        [[CRController shared] deviceOrientationChanged]; // offer the button if the phone is turned
+    }
+}
+
+static void CRSetEnabledCommand(uint64_t mode) {
+    BOOL on = mode == 2 ? !CREnabled() : mode == 1; // toggle: paused counts as off
+    CRLogInfo(@"command: %@", on ? @"on" : @"off");
+    gPaused = NO;
+    gPauseUntilSwitch = NO;
+    gPauseToken++;
+    CFPreferencesSetAppValue(CFSTR("Enabled"), on ? kCFBooleanTrue : kCFBooleanFalse, CR_PREFS_DOMAIN);
+    CFPreferencesAppSynchronize(CR_PREFS_DOMAIN);
+    // The settings page and the Control Center toggle follow; the tweak's own observer runs prefsChanged
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR(CR_PREFS_CHANGED), NULL, NULL, YES);
+    CRPostState(CR_EVENT_RESULT, on ? CRResultOn : CRResultOff, NO);
+}
+
+// Rotates without the button: to the way the phone is held (or the button's orientation while it shows),
+// to portrait, or to landscape (the side the phone is turned to, else with the top to the left)
+static void CRRotateCommand(uint64_t which) {
+    if (!gStarted || !CREnabled() || CRUserLocked() || gExcluded) {
+        CRLogInfo(@"command: rotate %llu, but the tweak isn't holding the screen", which);
+        CRPostState(CR_EVENT_RESULT, CRResultInactive, NO);
+        return;
+    }
+    UIInterfaceOrientation active = CRActiveOrientation(), physical = UIInterfaceOrientationUnknown, target;
+    if (!CRInterfaceOrientationFor(gRawDevice, &physical)) physical = UIInterfaceOrientationUnknown;
+    if (which == 1) {
+        target = UIInterfaceOrientationPortrait;
+    } else if (which == 2) {
+        target = UIInterfaceOrientationIsLandscape(physical) ? physical
+               : UIInterfaceOrientationIsLandscape(active) ? active : UIInterfaceOrientationLandscapeRight;
+    } else {
+        target = gShown ? gTarget : physical != UIInterfaceOrientationUnknown ? physical : active;
+    }
+    if (target == active) {
+        CRLogInfo(@"command: rotate to %ld: already", (long)target);
+        CRHide(YES);
+        CRPostState(CR_EVENT_RESULT, CRResultAlready, NO);
+        return;
+    }
+    if (!CRFrontAppSupports(target)) {
+        CRLogInfo(@"command: rotate to %ld: the front app doesn't support it", (long)target);
+        CRPostState(CR_EVENT_RESULT, CRResultUnsupported, NO);
+        return;
+    }
+    CRLogInfo(@"command: rotate to %ld", (long)target);
+    gHideReason = CRButtonRotated;
+    CRHide(YES);
+    CRRotateTo(target);
+    CRPostState(CR_EVENT_RESULT, CRResultRotated, NO);
+}
+
+static void CRPauseCommand(uint64_t minutes) {
+    if (!gEnabled) { // nothing to pause
+        CRPostState(CR_EVENT_RESULT, CRResultOff, NO);
+        return;
+    }
+    minutes = MIN(minutes, 1440);
+    CRLogInfo(@"command: pause %@", minutes ? [NSString stringWithFormat:@"%llu min", minutes] : @"until the next app switch");
+    gPaused = YES;
+    gPauseUntilSwitch = minutes == 0;
+    NSUInteger token = ++gPauseToken;
+    CRHide(NO);
+    CRRelease();
+    CRPublishEnabled(NO);
+    if (minutes) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(minutes * 60 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (token == gPauseToken) CRResume(@"time is up");
+        });
+    }
+    CRPostState(CR_EVENT_RESULT, CRResultPaused, NO);
+}
+
+// Adds the front app to the blacklist or takes it off; the settings change does the rest (prefsChanged)
+static void CRBlacklistCommand(uint64_t mode) {
+    NSString *app = gFrontBundle;
+    if (app.length == 0) {
+        CRPostState(CR_EVENT_RESULT, CRResultNoApp, NO);
+        return;
+    }
+    NSMutableArray *list = [gBlacklistApps.allObjects mutableCopy];
+    BOOL add = mode == 2 ? ![list containsObject:app] : mode == 1;
+    [list removeObject:app];
+    if (add) [list addObject:app];
+    CRLogInfo(@"command: %@ %@ %@ the blacklist", add ? @"adding" : @"removing", app, add ? @"to" : @"from");
+    CFPreferencesSetAppValue(CFSTR("BlacklistApps"), (__bridge CFArrayRef)list, CR_PREFS_DOMAIN);
+    CFPreferencesAppSynchronize(CR_PREFS_DOMAIN);
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR(CR_PREFS_CHANGED), NULL, NULL, YES);
+    CRPostState(CR_EVENT_RESULT, add ? CRResultAdded : CRResultRemoved, NO);
+}
+
+static void CRListenForCommands(void) {
+    void (^listen)(const char *, void (^)(uint64_t)) = ^(const char *name, void (^handler)(uint64_t)) {
+        int token;
+        notify_register_dispatch(name, &token, dispatch_get_main_queue(), ^(int t) {
+            uint64_t state = 0;
+            notify_get_state(t, &state);
+            handler(state);
+        });
+    };
+    listen(CR_NOTE_SET_ENABLED, ^(uint64_t state) { CRSetEnabledCommand(state); });
+    listen(CR_NOTE_ROTATE, ^(uint64_t state) { CRRotateCommand(state); });
+    listen(CR_NOTE_PAUSE, ^(uint64_t state) { CRPauseCommand(state); });
+    listen(CR_NOTE_RESUME, ^(uint64_t state) {
+        BOOL was = gPaused;
+        CRResume(@"command");
+        CRPostState(CR_EVENT_RESULT, was ? CRResultResumed : gEnabled ? CRResultOn : CRResultOff, NO);
+    });
+    listen(CR_NOTE_HIDE, ^(uint64_t state) { CRHide(YES); });
+    listen(CR_NOTE_SET_BLACKLIST, ^(uint64_t state) { CRBlacklistCommand(state); });
+}
 
 %group Common
 %hook SBOrientationLockManager
@@ -1045,6 +1245,17 @@ static void CRLayoutTransitionBegan(SBLayoutStateTransitionContext *context) {
     if ([from isEqualToString:to]) return;
     BOOL exclusionChanged = CRSetFrontBundle(CRBundleForScene(to));
     gSawAppSwitch = YES;
+    if (gPaused && gPauseUntilSwitch) {
+        CRLogInfo(@"pause ends: app switch");
+        gPaused = NO;
+        gPauseToken++;
+        CRPublishEnabled(NO);
+        if (gStarted && CREnabled() && !CRUserLocked()) {
+            gHeld = CRActiveOrientation(); // the screen as it is now; the switch below may move it
+            gHolding = YES;
+            exclusionChanged = YES;        // ask for arbitration below
+        }
+    }
     BOOL active = gStarted && CREnabled() && !CRUserLocked();
     if (gExcluded) {
         CRLog(@"app switch to %@: excluded", gFrontBundle);
@@ -1587,6 +1798,7 @@ static void CRInstallTraceHooks(void) {
                                         CFSTR(CR_PREFS_CHANGED), NULL, CFNotificationSuspensionBehaviorCoalesce);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [[CRController shared] start];
+            CRListenForCommands();
         });
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(CR_STABLE_AFTER * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ CRMarkStable(); });
     });
