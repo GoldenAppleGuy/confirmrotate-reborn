@@ -2,7 +2,7 @@
   "api": 1,
   "id": "confirmrotate",
   "name": "ConfirmRotate Reborn",
-  "icon": "rotate.right",
+  "icon": "confirmrotate.png",
   "requires": [
     "/Library/MobileSubstrate/DynamicLibraries/ConfirmRotateReborn.dylib"
   ],
