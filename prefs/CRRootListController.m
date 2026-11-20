@@ -409,6 +409,24 @@ static void CRSettingsChanged(CFNotificationCenterRef center, void *observer, CF
     return CRLocalized(@"Not Running");
 }
 
+// Crash Protection: on unless the tweak's folder holds a guard-off file. A file, not a preference: the
+// tweak reads it while SpringBoard is still loading, where only plain C file calls are safe.
+#define CR_GUARD_OFF_FILE @"/var/mobile/Documents/ConfirmRotateReborn/guard-off"
+
+- (id)crashProtection:(PSSpecifier *)specifier {
+    return @(![[NSFileManager defaultManager] fileExistsAtPath:CR_GUARD_OFF_FILE]);
+}
+
+- (void)setCrashProtection:(id)value specifier:(PSSpecifier *)specifier {
+    NSFileManager *files = [NSFileManager defaultManager];
+    if ([value boolValue]) {
+        [files removeItemAtPath:CR_GUARD_OFF_FILE error:nil];
+    } else {
+        [files createDirectoryAtPath:[CR_GUARD_OFF_FILE stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
+        [files createFileAtPath:CR_GUARD_OFF_FILE contents:[NSData data] attributes:nil];
+    }
+}
+
 // Try Again: clear the crash guard and respring (the tweak listens for this even while paused)
 - (void)tryAgain:(PSSpecifier *)specifier {
     [[NSFileManager defaultManager] removeItemAtPath:@"/var/mobile/Documents/ConfirmRotateReborn/guard" error:nil];
@@ -469,6 +487,7 @@ static NSString *CRWithoutAppIDs(NSString *text) {
     [report appendFormat:@"Status: %@, method: %@\n", status[@"state"] ?: @"not running", status[@"method"] ?: @"none"];
     NSString *guard = [NSString stringWithContentsOfFile:@"/var/mobile/Documents/ConfirmRotateReborn/guard" encoding:NSUTF8StringEncoding error:nil];
     if (guard.length) [report appendFormat:@"Crash guard: %@\n", [guard stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:CR_GUARD_OFF_FILE]) [report appendString:@"Crash Protection: off\n"];
     NSArray *missing = status[@"missing"];
     if (missing.count) [report appendFormat:@"Missing on this iOS: %@\n", [missing componentsJoinedByString:@"; "]];
 

@@ -59,9 +59,11 @@ typedef NS_ENUM(uint64_t, CRResult) { CRResultRotated = 1, CRResultAlready, CRRe
 #if TARGET_OS_SIMULATOR // simulator test build (make SIM=1): /var/mobile isn't there, so a host folder
 #define CR_LOG_DIR @"/tmp/ConfirmRotateReborn"
 #define CR_GUARD_FILE "/tmp/ConfirmRotateReborn/guard"
+#define CR_GUARD_OFF_FILE "/tmp/ConfirmRotateReborn/guard-off"
 #else
 #define CR_LOG_DIR @"/var/mobile/Documents/ConfirmRotateReborn"
 #define CR_GUARD_FILE "/var/mobile/Documents/ConfirmRotateReborn/guard" // crash-loop guard (plain text, see CRCrashGuardTripped)
+#define CR_GUARD_OFF_FILE "/var/mobile/Documents/ConfirmRotateReborn/guard-off" // Crash Protection switched off in settings
 #endif
 #define CR_LOG_FILE CR_LOG_DIR @"/log.txt"
 #define CR_STATUS_FILE CR_LOG_DIR @"/status.plist"
@@ -1630,7 +1632,13 @@ static BOOL CRSpringBoardCrashedSince(long since) {
     return crashed;
 }
 
+static BOOL gGuardOff; // Crash Protection is switched off in settings
+
 static BOOL CRCrashGuardTripped(void) {
+    if (access(CR_GUARD_OFF_FILE, F_OK) == 0) { // switched off: never pause, nothing counted
+        gGuardOff = YES;
+        return NO;
+    }
     char version[64] = "";
     int unstable = 0, tripped = 0;
     long lastStart = 0;
@@ -1656,6 +1664,7 @@ static BOOL CRCrashGuardTripped(void) {
 }
 
 static void CRMarkStable(void) {
+    if (gGuardOff) return;
     CRWriteGuard(0, 0);
 }
 
@@ -1860,6 +1869,7 @@ static void CRInstallTraceHooks(void) {
         logLoaded();
         if (gCrashReport[0]) CRLogInfo(@"crash guard: counted, SpringBoard crash report %s", gCrashReport);
         if (gCrashCheckErrno) CRLogInfo(@"crash guard: couldn't read the crash reports (%s)", strerror(gCrashCheckErrno));
+        if (gGuardOff) CRLogInfo(@"crash guard: off (Crash Protection is switched off in settings)");
         if (gEarlyRespring) CRLogInfo(@"crash guard: the last start ended early without a crash report (a respring), not counted");
         CRLogInfo(@"%@", checks);
         if (optionalMissing.count) CRLogInfo(@"not available on this iOS: %@", [optionalMissing componentsJoinedByString:@", "]);

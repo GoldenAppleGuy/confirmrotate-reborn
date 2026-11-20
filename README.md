@@ -84,8 +84,9 @@ The Diagnostics section in settings:
 - **Record Rotation Test**: for 30 seconds, logs what SpringBoard itself does while the phone is turned, and whether the pipeline is receiving turns.
 - **Share Log**: a report for bug reports with the log, settings, device, iOS version, jailbreak type and support packages (not the list of installed tweaks; app lists only as counts, and app IDs in the log replaced with `<app>`), plus the latest SpringBoard crash report and a one-time survey of SpringBoard's rotation classes.
 - **Try Again**: shown when the crash guard has paused the tweak.
+- **Crash Protection**: the crash guard below; on by default.
 
-Crash guard: if SpringBoard crashes twice in a row within 30 seconds of the tweak loading, the tweak pauses itself on the next start instead of hooking anything, so it can't cause a respring loop. Only crashes count (a new SpringBoard crash report): resprings from installs or `killall` don't. Try Again clears it.
+Crash guard: if SpringBoard crashes twice in a row within 30 seconds of the tweak loading, the tweak pauses itself on the next start instead of hooking anything, so it can't cause a respring loop. Only crashes count (a new SpringBoard crash report): resprings from installs or `killall` don't. Try Again clears it. The Crash Protection switch below Diagnostics turns the guard off.
 
 Files are in `/var/mobile/Documents/ConfirmRotateReborn/`.
 

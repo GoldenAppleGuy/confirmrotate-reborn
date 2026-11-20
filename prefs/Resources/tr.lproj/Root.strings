@@ -30,6 +30,8 @@
 	<string>Vazgeç</string>
 	<key>Circle</key>
 	<string>Daire</string>
+	<key>Crash Protection</key>
+	<string>Çökme Koruması</string>
 	<key>Custom</key>
 	<string>Özel</string>
 	<key>Custom…</key>
@@ -72,6 +74,8 @@
 	<string>Turuncu</string>
 	<key>Paused</key>
 	<string>Duraklatıldı</string>
+	<key>Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.</key>
+	<string>SpringBoard yüklendikten hemen sonra art arda iki kez başarısız olursa, jailbreak’in güvenli modu başlamadan önce tweak’i duraklatır. Hiçbir şey çökmediği hâlde tweak duraklıyorsa kapatın.</string>
 	<key>Pink</key>
 	<string>Pembe</string>
 	<key>Portrait on App Switch</key>

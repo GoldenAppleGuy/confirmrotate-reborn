@@ -30,6 +30,8 @@
 	<string>취소</string>
 	<key>Circle</key>
 	<string>원형</string>
+	<key>Crash Protection</key>
+	<string>충돌 보호</string>
 	<key>Custom</key>
 	<string>사용자 지정</string>
 	<key>Custom…</key>
@@ -72,6 +74,8 @@
 	<string>주황색</string>
 	<key>Paused</key>
 	<string>일시 정지됨</string>
+	<key>Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.</key>
+	<string>로드 직후 SpringBoard가 두 번 연속 실패하면 탈옥의 안전 모드가 시작되기 전에 트윅을 일시 정지합니다. 아무것도 충돌하지 않았는데 일시 정지되면 끄십시오.</string>
 	<key>Pink</key>
 	<string>분홍색</string>
 	<key>Portrait on App Switch</key>
