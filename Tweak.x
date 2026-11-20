@@ -28,6 +28,7 @@
 #import <sys/sysctl.h>
 #import <objc/message.h>
 #import <sys/stat.h>
+#import <dirent.h>
 #import <notify.h>
 #import "CRButtonLook.h"
 
@@ -1579,31 +1580,66 @@ static NSArray<NSString *> *CRMissing(NSArray<NSArray *> *requirements) {
     return missing;
 }
 
-// Crash-loop guard: SpringBoard starts counted until the tweak has run for 30 s. Two starts in a row
-// that never got there (SpringBoard keeps restarting) pause the tweak for this version, before the
-// jailbreak's safe mode would kick in. Settings > Diagnostics > Try Again deletes the file.
+// Crash-loop guard: SpringBoard starts counted until the tweak has run for 30 s. A start that never got
+// there counts only if SpringBoard crashed (a new SpringBoard crash report since that start): resprings
+// from installs, sbreload or killall leave none, and must not pause the tweak. Two counted starts in a row
+// (SpringBoard keeps crashing) pause the tweak for this version, before the jailbreak's safe mode would
+// kick in. Settings > Diagnostics > Try Again deletes the file.
 // Plain C file calls: this runs in the constructor, while SpringBoard is still loading, where Foundation
 // file and property-list APIs deadlocked on iOS 15 (they wait for the loader that is running the tweak).
 #define CR_STABLE_AFTER 30.0
+#define CR_CRASH_REPORTS "/var/mobile/Library/Logs/CrashReporter"
 static int gUnstableStarts;
+static BOOL gEarlyRespring; // the last start ended early without a crash: not counted (logged later)
+static long gGuardStart;    // when this start was recorded
 
 static void CRWriteGuard(int unstable, int tripped) {
     mkdir([CR_LOG_DIR fileSystemRepresentation], 0755);
     FILE *file = fopen(CR_GUARD_FILE, "w");
     if (!file) return;
-    fprintf(file, "%s %d %d\n", CR_VERSION, unstable, tripped);
+    fprintf(file, "%s %d %d %ld\n", CR_VERSION, unstable, tripped, gGuardStart);
     fclose(file);
+}
+
+// Whether ReportCrash wrote a SpringBoard crash report after a time (SpringBoard-<date>.ips, watchdog
+// kills included; not SpringBoard.diskwrites_resource-..., which isn't a crash). Only names and dates
+// are read, never the reports. On the iPhone 15 each report was there 1-6 s before SpringBoard started
+// again, so the next start sees it.
+static BOOL CRSpringBoardCrashedSince(long since) {
+    DIR *dir = opendir(CR_CRASH_REPORTS);
+    if (!dir) return YES; // can't tell: count the start, as before
+    BOOL crashed = NO;
+    struct dirent *entry;
+    while (!crashed && (entry = readdir(dir))) {
+        size_t length = strlen(entry->d_name);
+        if (strncmp(entry->d_name, "SpringBoard-", 12) != 0 || length < 4 || strcmp(entry->d_name + length - 4, ".ips") != 0) continue;
+        char path[1024];
+        struct stat info;
+        snprintf(path, sizeof(path), "%s/%s", CR_CRASH_REPORTS, entry->d_name);
+        if (stat(path, &info) == 0 && info.st_mtime >= since) crashed = YES;
+    }
+    closedir(dir);
+    return crashed;
 }
 
 static BOOL CRCrashGuardTripped(void) {
     char version[64] = "";
     int unstable = 0, tripped = 0;
+    long lastStart = 0;
     FILE *file = fopen(CR_GUARD_FILE, "r");
     if (file) {
-        if (fscanf(file, "%63s %d %d", version, &unstable, &tripped) != 3) version[0] = 0;
+        int fields = fscanf(file, "%63s %d %d %ld", version, &unstable, &tripped, &lastStart);
+        if (fields < 3) version[0] = 0;
         fclose(file);
     }
     if (strcmp(version, CR_VERSION) != 0) unstable = tripped = 0; // a new version gets a fresh start
+    gGuardStart = (long)time(NULL);
+    // The last start didn't reach 30 s: count it only if SpringBoard crashed since (no time recorded:
+    // a file from before this check, so don't count it)
+    if (!tripped && unstable > 0 && (lastStart == 0 || !CRSpringBoardCrashedSince(lastStart))) {
+        unstable--;
+        gEarlyRespring = YES;
+    }
     gUnstableStarts = unstable;
     if (tripped) return YES;
     BOOL trip = unstable >= 2;
@@ -1812,6 +1848,7 @@ static void CRInstallTraceHooks(void) {
     writeSurvey();
     dispatch_async(dispatch_get_main_queue(), ^{
         logLoaded();
+        if (gEarlyRespring) CRLogInfo(@"crash guard: the last start ended early without a crash report (a respring), not counted");
         CRLogInfo(@"%@", checks);
         if (optionalMissing.count) CRLogInfo(@"not available on this iOS: %@", [optionalMissing componentsJoinedByString:@", "]);
         CRWriteStatus(@"active", method, optionalMissing);
