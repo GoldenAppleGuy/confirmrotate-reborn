@@ -1592,6 +1592,8 @@ static NSArray<NSString *> *CRMissing(NSArray<NSArray *> *requirements) {
 static int gUnstableStarts;
 static BOOL gEarlyRespring; // the last start ended early without a crash: not counted (logged later)
 static long gGuardStart;    // when this start was recorded
+static int gCrashCheckErrno; // the crash-report folder couldn't be read (errno), for the log
+static char gCrashReport[256]; // the crash report that made a start count, for the log
 
 static void CRWriteGuard(int unstable, int tripped) {
     mkdir([CR_LOG_DIR fileSystemRepresentation], 0755);
@@ -1607,7 +1609,10 @@ static void CRWriteGuard(int unstable, int tripped) {
 // again, so the next start sees it.
 static BOOL CRSpringBoardCrashedSince(long since) {
     DIR *dir = opendir(CR_CRASH_REPORTS);
-    if (!dir) return YES; // can't tell: count the start, as before
+    if (!dir) {
+        gCrashCheckErrno = errno;
+        return YES; // can't tell: count the start, as before
+    }
     BOOL crashed = NO;
     struct dirent *entry;
     while (!crashed && (entry = readdir(dir))) {
@@ -1616,7 +1621,10 @@ static BOOL CRSpringBoardCrashedSince(long since) {
         char path[1024];
         struct stat info;
         snprintf(path, sizeof(path), "%s/%s", CR_CRASH_REPORTS, entry->d_name);
-        if (stat(path, &info) == 0 && info.st_mtime >= since) crashed = YES;
+        if (stat(path, &info) == 0 && info.st_mtime >= since) {
+            crashed = YES;
+            snprintf(gCrashReport, sizeof(gCrashReport), "%s (+%lds)", entry->d_name, (long)(info.st_mtime - since));
+        }
     }
     closedir(dir);
     return crashed;
@@ -1778,6 +1786,8 @@ static void CRInstallTraceHooks(void) {
     if (CRCrashGuardTripped()) {
         dispatch_async(dispatch_get_main_queue(), ^{
             logLoaded();
+            if (gCrashReport[0]) CRLogInfo(@"crash guard: counted, SpringBoard crash report %s", gCrashReport);
+            if (gCrashCheckErrno) CRLogInfo(@"crash guard: couldn't read the crash reports (%s)", strerror(gCrashCheckErrno));
             CRLogInfo(@"crash guard: SpringBoard restarted %d times in a row shortly after start; tweak paused", gUnstableStarts);
             CRWriteStatus(@"paused", nil, nil);
         });
@@ -1848,6 +1858,8 @@ static void CRInstallTraceHooks(void) {
     writeSurvey();
     dispatch_async(dispatch_get_main_queue(), ^{
         logLoaded();
+        if (gCrashReport[0]) CRLogInfo(@"crash guard: counted, SpringBoard crash report %s", gCrashReport);
+        if (gCrashCheckErrno) CRLogInfo(@"crash guard: couldn't read the crash reports (%s)", strerror(gCrashCheckErrno));
         if (gEarlyRespring) CRLogInfo(@"crash guard: the last start ended early without a crash report (a respring), not counted");
         CRLogInfo(@"%@", checks);
         if (optionalMissing.count) CRLogInfo(@"not available on this iOS: %@", [optionalMissing componentsJoinedByString:@", "]);
