@@ -17,7 +17,6 @@
 #define CR_DOMAIN CFSTR("com.goldenappleguy.confirmrotatereborn")
 #define CR_LOG_FILE @"/var/mobile/Documents/ConfirmRotateReborn/log.txt"
 #define CR_STATUS_FILE @"/var/mobile/Documents/ConfirmRotateReborn/status.plist"
-#define CR_RESPRING_NOTIFICATION CFSTR("com.goldenappleguy.confirmrotatereborn/respring")
 #define CR_ROTATION_TEST_NOTIFICATION CFSTR("com.goldenappleguy.confirmrotatereborn/rotationtest")
 #define CR_SURVEY_FILE @"/var/mobile/Documents/ConfirmRotateReborn/runtime.txt"
 
@@ -365,11 +364,6 @@ static void CRSettingsChanged(CFNotificationCenterRef center, void *observer, CF
         PSSpecifier *autoRotate = matching(@"key", @"AutoRotate").firstObject;
         BOOL on = autoRotate && [[self readPreferenceValue:autoRotate] boolValue];
         [specifiers removeObjectsInArray:on ? _autoRotateHides : _autoRotateOptions];
-        if (![CRStatus()[@"state"] isEqual:@"paused"]) { // Try Again only while the crash guard has paused the tweak
-            [specifiers filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(PSSpecifier *specifier, NSDictionary *bindings) {
-                return ![[specifier propertyForKey:@"id"] isEqual:@"TryAgain"];
-            }]];
-        }
         _specifiers = specifiers;
     }
     return _specifiers;
@@ -404,33 +398,8 @@ static void CRSettingsChanged(CFNotificationCenterRef center, void *observer, CF
     }
     if ([state isEqual:@"active"] && running == 2 && !(enabled && !enabled.boolValue)) return CRLocalized(@"Paused");
     if ([state isEqual:@"active"]) return CRLocalized(enabled && !enabled.boolValue ? @"Off" : @"Active");
-    if ([state isEqual:@"paused"]) return CRLocalized(@"Paused");
     if ([state isEqual:@"unsupported"]) return CRLocalized(@"Unsupported");
     return CRLocalized(@"Not Running");
-}
-
-// Crash Protection: on unless the tweak's folder holds a guard-off file. A file, not a preference: the
-// tweak reads it while SpringBoard is still loading, where only plain C file calls are safe.
-#define CR_GUARD_OFF_FILE @"/var/mobile/Documents/ConfirmRotateReborn/guard-off"
-
-- (id)crashProtection:(PSSpecifier *)specifier {
-    return @(![[NSFileManager defaultManager] fileExistsAtPath:CR_GUARD_OFF_FILE]);
-}
-
-- (void)setCrashProtection:(id)value specifier:(PSSpecifier *)specifier {
-    NSFileManager *files = [NSFileManager defaultManager];
-    if ([value boolValue]) {
-        [files removeItemAtPath:CR_GUARD_OFF_FILE error:nil];
-    } else {
-        [files createDirectoryAtPath:[CR_GUARD_OFF_FILE stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
-        [files createFileAtPath:CR_GUARD_OFF_FILE contents:[NSData data] attributes:nil];
-    }
-}
-
-// Try Again: clear the crash guard and respring (the tweak listens for this even while paused)
-- (void)tryAgain:(PSSpecifier *)specifier {
-    [[NSFileManager defaultManager] removeItemAtPath:@"/var/mobile/Documents/ConfirmRotateReborn/guard" error:nil];
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CR_RESPRING_NOTIFICATION, NULL, NULL, YES);
 }
 
 // Record Rotation Test: the tweak logs SpringBoard's orientation calls for 30 s while the tester turns
@@ -485,9 +454,6 @@ static NSString *CRWithoutAppIDs(NSString *text) {
     [report appendFormat:@"Device: %@, iOS %@ (%@)\n", CRSysctlString("hw.machine"), [UIDevice currentDevice].systemVersion, CRSysctlString("kern.osversion")];
     [report appendFormat:@"Jailbreak: %@\n", CRJailbreakType()];
     [report appendFormat:@"Status: %@, method: %@\n", status[@"state"] ?: @"not running", status[@"method"] ?: @"none"];
-    NSString *guard = [NSString stringWithContentsOfFile:@"/var/mobile/Documents/ConfirmRotateReborn/guard" encoding:NSUTF8StringEncoding error:nil];
-    if (guard.length) [report appendFormat:@"Crash guard: %@\n", [guard stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]];
-    if ([[NSFileManager defaultManager] fileExistsAtPath:CR_GUARD_OFF_FILE]) [report appendString:@"Crash Protection: off\n"];
     NSArray *missing = status[@"missing"];
     if (missing.count) [report appendFormat:@"Missing on this iOS: %@\n", [missing componentsJoinedByString:@"; "]];
 

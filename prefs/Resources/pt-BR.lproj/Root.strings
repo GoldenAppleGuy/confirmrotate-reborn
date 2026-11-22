@@ -30,8 +30,6 @@
 	<string>Cancelar</string>
 	<key>Circle</key>
 	<string>Círculo</string>
-	<key>Crash Protection</key>
-	<string>Proteção contra falhas</string>
 	<key>Custom</key>
 	<string>Personalizado</string>
 	<key>Custom…</key>
@@ -74,8 +72,6 @@
 	<string>Laranja</string>
 	<key>Paused</key>
 	<string>Pausado</string>
-	<key>Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.</key>
-	<string>Pausa o tweak quando o SpringBoard falha duas vezes seguidas logo após carregar, antes de o modo de segurança do jailbreak começar. Desative se o tweak pausar mesmo sem nenhuma falha.</string>
 	<key>Pink</key>
 	<string>Rosa</string>
 	<key>Portrait on App Switch</key>
@@ -116,8 +112,6 @@
 	<string>Toque para cancelar</string>
 	<key>Teal</key>
 	<string>Azul-petróleo</string>
-	<key>Try Again</key>
-	<string>Tentar novamente</string>
 	<key>Unsupported</key>
 	<string>Não compatível</string>
 	<key>Whitelisted Apps</key>

@@ -493,34 +493,6 @@
 			<key>label</key>
 			<string>Share Log</string>
 		</dict>
-		<dict>
-			<key>action</key>
-			<string>tryAgain:</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>id</key>
-			<string>TryAgain</string>
-			<key>label</key>
-			<string>Try Again</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>get</key>
-			<string>crashProtection:</string>
-			<key>label</key>
-			<string>Crash Protection</string>
-			<key>set</key>
-			<string>setCrashProtection:specifier:</string>
-		</dict>
 	</array>
 	<key>title</key>
 	<string>ConfirmRotate Reborn</string>

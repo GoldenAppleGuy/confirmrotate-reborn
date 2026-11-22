@@ -28,7 +28,6 @@
 #import <sys/sysctl.h>
 #import <objc/message.h>
 #import <sys/stat.h>
-#import <dirent.h>
 #import <notify.h>
 #import "CRButtonLook.h"
 
@@ -58,17 +57,12 @@ typedef NS_ENUM(uint64_t, CRResult) { CRResultRotated = 1, CRResultAlready, CRRe
 // Log and status, shared through the settings page (Diagnostics > Share Log)
 #if TARGET_OS_SIMULATOR // simulator test build (make SIM=1): /var/mobile isn't there, so a host folder
 #define CR_LOG_DIR @"/tmp/ConfirmRotateReborn"
-#define CR_GUARD_FILE "/tmp/ConfirmRotateReborn/guard"
-#define CR_GUARD_OFF_FILE "/tmp/ConfirmRotateReborn/guard-off"
 #else
 #define CR_LOG_DIR @"/var/mobile/Documents/ConfirmRotateReborn"
-#define CR_GUARD_FILE "/var/mobile/Documents/ConfirmRotateReborn/guard" // crash-loop guard (plain text, see CRCrashGuardTripped)
-#define CR_GUARD_OFF_FILE "/var/mobile/Documents/ConfirmRotateReborn/guard-off" // Crash Protection switched off in settings
 #endif
 #define CR_LOG_FILE CR_LOG_DIR @"/log.txt"
 #define CR_STATUS_FILE CR_LOG_DIR @"/status.plist"
 #define CR_LOG_LIMIT (256 * 1024)          // bytes; the oldest half is dropped beyond this
-#define CR_RESPRING_NOTIFICATION "com.goldenappleguy.confirmrotatereborn/respring"
 #define CR_ROTATION_TEST_NOTIFICATION "com.goldenappleguy.confirmrotatereborn/rotationtest"
 #define CR_SURVEY_FILE CR_LOG_DIR @"/runtime.txt"
 #if TARGET_OS_SIMULATOR
@@ -1582,108 +1576,6 @@ static NSArray<NSString *> *CRMissing(NSArray<NSArray *> *requirements) {
     return missing;
 }
 
-// Crash-loop guard: SpringBoard starts counted until the tweak has run for 30 s. A start that never got
-// there counts only if SpringBoard crashed (a new SpringBoard crash report since that start): resprings
-// from installs, sbreload or killall leave none, and must not pause the tweak. Two counted starts in a row
-// (SpringBoard keeps crashing) pause the tweak for this version, before the jailbreak's safe mode would
-// kick in. Settings > Diagnostics > Try Again deletes the file.
-// Plain C file calls: this runs in the constructor, while SpringBoard is still loading, where Foundation
-// file and property-list APIs deadlocked on iOS 15 (they wait for the loader that is running the tweak).
-#define CR_STABLE_AFTER 30.0
-#define CR_CRASH_REPORTS "/var/mobile/Library/Logs/CrashReporter"
-static int gUnstableStarts;
-static BOOL gEarlyRespring; // the last start ended early without a crash: not counted (logged later)
-static long gGuardStart;    // when this start was recorded
-static int gCrashCheckErrno; // the crash-report folder couldn't be read (errno), for the log
-static char gCrashReport[256]; // the crash report that made a start count, for the log
-
-static void CRWriteGuard(int unstable, int tripped) {
-    mkdir([CR_LOG_DIR fileSystemRepresentation], 0755);
-    FILE *file = fopen(CR_GUARD_FILE, "w");
-    if (!file) return;
-    fprintf(file, "%s %d %d %ld\n", CR_VERSION, unstable, tripped, gGuardStart);
-    fclose(file);
-}
-
-// Whether ReportCrash wrote a SpringBoard crash report after a time (SpringBoard-<date>.ips, watchdog
-// kills included; not SpringBoard.diskwrites_resource-..., which isn't a crash). Only names and dates
-// are read, never the reports. On the iPhone 15 each report was there 1-6 s before SpringBoard started
-// again, so the next start sees it.
-static BOOL CRSpringBoardCrashedSince(long since) {
-    DIR *dir = opendir(CR_CRASH_REPORTS);
-    if (!dir) {
-        gCrashCheckErrno = errno;
-        return YES; // can't tell: count the start, as before
-    }
-    BOOL crashed = NO;
-    struct dirent *entry;
-    while (!crashed && (entry = readdir(dir))) {
-        size_t length = strlen(entry->d_name);
-        if (strncmp(entry->d_name, "SpringBoard-", 12) != 0 || length < 4 || strcmp(entry->d_name + length - 4, ".ips") != 0) continue;
-        char path[1024];
-        struct stat info;
-        snprintf(path, sizeof(path), "%s/%s", CR_CRASH_REPORTS, entry->d_name);
-        if (stat(path, &info) == 0 && info.st_mtime >= since) {
-            crashed = YES;
-            snprintf(gCrashReport, sizeof(gCrashReport), "%s (+%lds)", entry->d_name, (long)(info.st_mtime - since));
-        }
-    }
-    closedir(dir);
-    return crashed;
-}
-
-static BOOL gGuardOff; // Crash Protection is switched off in settings
-
-static BOOL CRCrashGuardTripped(void) {
-    if (access(CR_GUARD_OFF_FILE, F_OK) == 0) { // switched off: never pause, nothing counted
-        gGuardOff = YES;
-        return NO;
-    }
-    char version[64] = "";
-    int unstable = 0, tripped = 0;
-    long lastStart = 0;
-    FILE *file = fopen(CR_GUARD_FILE, "r");
-    if (file) {
-        int fields = fscanf(file, "%63s %d %d %ld", version, &unstable, &tripped, &lastStart);
-        if (fields < 3) version[0] = 0;
-        fclose(file);
-    }
-    if (strcmp(version, CR_VERSION) != 0) unstable = tripped = 0; // a new version gets a fresh start
-    gGuardStart = (long)time(NULL);
-    // The last start didn't reach 30 s: count it only if SpringBoard crashed since (no time recorded:
-    // a file from before this check, so don't count it)
-    if (!tripped && unstable > 0 && (lastStart == 0 || !CRSpringBoardCrashedSince(lastStart))) {
-        unstable--;
-        gEarlyRespring = YES;
-    }
-    gUnstableStarts = unstable;
-    if (tripped) return YES;
-    BOOL trip = unstable >= 2;
-    CRWriteGuard(trip ? unstable : unstable + 1, trip);
-    return trip;
-}
-
-static void CRMarkStable(void) {
-    if (gGuardOff) return;
-    CRWriteGuard(0, 0);
-}
-
-// Settings > Diagnostics > Try Again: respring (works even while the tweak is paused). Any app can post
-// a Darwin notification, so this only acts once Try Again has removed the crash guard's file, which an
-// app can't do: otherwise an app could make SpringBoard relaunch over and over.
-static void CRRespringRequested(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef info) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (access(CR_GUARD_FILE, F_OK) == 0) {
-            CRLogInfo(@"respring request ignored: the crash guard's file is still there");
-            return;
-        }
-        CRLogInfo(@"respring requested from settings");
-        id springBoard = [UIApplication sharedApplication];
-        if ([springBoard respondsToSelector:@selector(_relaunchSpringBoardNow)]) [springBoard performSelector:@selector(_relaunchSpringBoardNow)];
-        else exit(0);
-    });
-}
-
 // Rotation test hooks (log only)
 %group TraceDeviceOrientationChanged
 %hook SpringBoard
@@ -1778,11 +1670,9 @@ static void CRInstallTraceHooks(void) {
     // The simulator test build is injected into every simulator process; only SpringBoard gets the tweak
     if (strcmp(getprogname(), "SpringBoard") != 0) return;
 #endif
-    // Only what is safe while SpringBoard is still loading: the crash guard (plain C file calls), the
-    // self-check (runtime lookups) and the hooks. Logging, the status file, settings and observers wait
+    // Only what is safe while SpringBoard is still loading: the self-check (runtime lookups) and the
+    // hooks. Logging, the status file, settings and observers wait
     // for the main queue, which runs once loading is done.
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, CRRespringRequested,
-                                    CFSTR(CR_RESPRING_NOTIFICATION), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     void (^writeSurvey)(void) = ^{
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10.0 * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ CRWriteRuntimeSurvey(); });
     };
@@ -1791,17 +1681,6 @@ static void CRInstallTraceHooks(void) {
         CRLogInfo(@"---- ConfirmRotate Reborn %s loaded: %@ iOS %@ (%@), %@ jailbreak", CR_VERSION, CRSysctlString("hw.machine"),
                   [UIDevice currentDevice].systemVersion, CRSysctlString("kern.osversion"), CRJailbreakType());
     };
-
-    if (CRCrashGuardTripped()) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            logLoaded();
-            if (gCrashReport[0]) CRLogInfo(@"crash guard: counted, SpringBoard crash report %s", gCrashReport);
-            if (gCrashCheckErrno) CRLogInfo(@"crash guard: couldn't read the crash reports (%s)", strerror(gCrashCheckErrno));
-            CRLogInfo(@"crash guard: SpringBoard restarted %d times in a row shortly after start; tweak paused", gUnstableStarts);
-            CRWriteStatus(@"paused", nil, nil);
-        });
-        return;
-    }
 
     // Which method: iOS 17's traits pipeline, else the older path through -[SpringBoard _deviceOrientationChanged:]
     NSArray *common = CRMissing(@[@[@"SBOrientationLockManager", @"sharedInstance", @YES], @[@"SBOrientationLockManager", @"isUserLocked"],
@@ -1839,7 +1718,6 @@ static void CRInstallTraceHooks(void) {
             CRLogInfo(@"%@", checks);
             CRLogInfo(@"inactive: this iOS version is not supported");
             CRWriteStatus(@"unsupported", nil, missing);
-            CRMarkStable();
         });
         CRInstallTraceHooks();
         writeSurvey();
@@ -1867,10 +1745,6 @@ static void CRInstallTraceHooks(void) {
     writeSurvey();
     dispatch_async(dispatch_get_main_queue(), ^{
         logLoaded();
-        if (gCrashReport[0]) CRLogInfo(@"crash guard: counted, SpringBoard crash report %s", gCrashReport);
-        if (gCrashCheckErrno) CRLogInfo(@"crash guard: couldn't read the crash reports (%s)", strerror(gCrashCheckErrno));
-        if (gGuardOff) CRLogInfo(@"crash guard: off (Crash Protection is switched off in settings)");
-        if (gEarlyRespring) CRLogInfo(@"crash guard: the last start ended early without a crash report (a respring), not counted");
         CRLogInfo(@"%@", checks);
         if (optionalMissing.count) CRLogInfo(@"not available on this iOS: %@", [optionalMissing componentsJoinedByString:@", "]);
         CRWriteStatus(@"active", method, optionalMissing);
@@ -1880,6 +1754,5 @@ static void CRInstallTraceHooks(void) {
             [[CRController shared] start];
             CRListenForCommands();
         });
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(CR_STABLE_AFTER * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ CRMarkStable(); });
     });
 }

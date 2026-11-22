@@ -30,8 +30,6 @@
 	<string>Отмена</string>
 	<key>Circle</key>
 	<string>Круг</string>
-	<key>Crash Protection</key>
-	<string>Защита от сбоев</string>
 	<key>Custom</key>
 	<string>Своё</string>
 	<key>Custom…</key>
@@ -74,8 +72,6 @@
 	<string>Оранжевый</string>
 	<key>Paused</key>
 	<string>Приостановлен</string>
-	<key>Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.</key>
-	<string>Приостанавливает твик, если SpringBoard дважды подряд падает сразу после загрузки, до запуска безопасного режима джейлбрейка. Выключите, если твик приостанавливается, хотя ничего не падало.</string>
 	<key>Pink</key>
 	<string>Розовый</string>
 	<key>Portrait on App Switch</key>
@@ -116,8 +112,6 @@
 	<string>Нажатие отменяет</string>
 	<key>Teal</key>
 	<string>Бирюзовый</string>
-	<key>Try Again</key>
-	<string>Повторить</string>
 	<key>Unsupported</key>
 	<string>Не поддерживается</string>
 	<key>Whitelisted Apps</key>

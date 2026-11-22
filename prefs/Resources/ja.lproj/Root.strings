@@ -30,8 +30,6 @@
 	<string>キャンセル</string>
 	<key>Circle</key>
 	<string>円</string>
-	<key>Crash Protection</key>
-	<string>クラッシュ保護</string>
 	<key>Custom</key>
 	<string>カスタム</string>
 	<key>Custom…</key>
@@ -74,8 +72,6 @@
 	<string>オレンジ</string>
 	<key>Paused</key>
 	<string>一時停止中</string>
-	<key>Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.</key>
-	<string>読み込み直後にSpringBoardが2回続けて失敗すると、脱獄のセーフモードが始まる前にTweakを一時停止します。何もクラッシュしていないのに一時停止する場合はオフにしてください。</string>
 	<key>Pink</key>
 	<string>ピンク</string>
 	<key>Portrait on App Switch</key>
@@ -116,8 +112,6 @@
 	<string>タップでキャンセル</string>
 	<key>Teal</key>
 	<string>ティール</string>
-	<key>Try Again</key>
-	<string>再試行</string>
 	<key>Unsupported</key>
 	<string>非対応</string>
 	<key>Whitelisted Apps</key>

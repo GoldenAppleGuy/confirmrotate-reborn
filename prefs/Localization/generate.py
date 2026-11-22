@@ -11,7 +11,6 @@ RESOURCES = os.path.join(HERE, '..', 'Resources')
 
 F_APPS = 'Whitelisted apps are the only ones the tweak acts in. Blacklisted apps rotate freely, as without the tweak. Always Show In is for apps that handle rotation themselves.'
 F_BEHAVIOR = 'Auto-Rotate rotates after a delay while a ring fills around the button, in place of Hide After; with Tap to Cancel, a tap keeps the screen as it is. Long press the button to rotate and blacklist the app; swipe it to dismiss.'
-F_GUARD = 'Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.'
 F_APPEARANCE = 'Position is the distance from the status bar, along the side of the screen.'
 
 # Settings page. Order of each row: de, es, fr, it, ja, ko, nl, pt-BR, ru, zh-Hans, zh-Hant, tr, pl
@@ -136,23 +135,6 @@ ROOT = {
     'Status': ['Status', 'Estado', 'État', 'Stato', '状態', '상태', 'Status', 'Estado', 'Состояние', '状态', '狀態', 'Durum', 'Stan'],
     'Detailed Logging': ['Detailliertes Protokoll', 'Registro detallado', 'Journal détaillé', 'Registro dettagliato', '詳細なログ', '상세 로그', 'Gedetailleerd log', 'Registro detalhado', 'Подробный журнал', '详细日志', '詳細記錄', 'Ayrıntılı Günlük', 'Szczegółowy dziennik'],
     'Share Log': ['Protokoll teilen', 'Compartir registro', 'Partager le journal', 'Condividi registro', 'ログを共有', '로그 공유', 'Log delen', 'Compartilhar registro', 'Поделиться журналом', '共享日志', '分享記錄', 'Günlüğü Paylaş', 'Udostępnij dziennik'],
-    'Crash Protection': ['Absturzschutz', 'Protección contra fallos', 'Protection contre les plantages', 'Protezione dai crash', 'クラッシュ保護', '충돌 보호', 'Crashbeveiliging', 'Proteção contra falhas', 'Защита от сбоев', '崩溃保护', '當機保護', 'Çökme Koruması', 'Ochrona przed awariami'],
-    F_GUARD: [
-        'Pausiert den Tweak, wenn SpringBoard zweimal hintereinander direkt nach dem Laden ausfällt, bevor der abgesicherte Modus des Jailbreaks startet. Ausschalten, wenn der Tweak pausiert, obwohl nichts abgestürzt ist.',
-        'Pausa el tweak cuando SpringBoard falla dos veces seguidas justo después de cargar, antes de que se active el modo seguro del jailbreak. Desactívala si el tweak se pausa aunque nada haya fallado.',
-        'Met le tweak en pause quand SpringBoard échoue deux fois de suite juste après le chargement, avant que le mode sans échec du jailbreak ne démarre. Désactivez-la si le tweak se met en pause alors que rien n’a planté.',
-        'Mette in pausa il tweak quando SpringBoard fallisce due volte di fila subito dopo il caricamento, prima che si avvii la modalità provvisoria del jailbreak. Disattivala se il tweak va in pausa anche se non si è bloccato nulla.',
-        '読み込み直後にSpringBoardが2回続けて失敗すると、脱獄のセーフモードが始まる前にTweakを一時停止します。何もクラッシュしていないのに一時停止する場合はオフにしてください。',
-        '로드 직후 SpringBoard가 두 번 연속 실패하면 탈옥의 안전 모드가 시작되기 전에 트윅을 일시 정지합니다. 아무것도 충돌하지 않았는데 일시 정지되면 끄십시오.',
-        'Pauzeert de tweak als SpringBoard twee keer achter elkaar direct na het laden faalt, voordat de veilige modus van de jailbreak start. Zet dit uit als de tweak pauzeert terwijl er niets is gecrasht.',
-        'Pausa o tweak quando o SpringBoard falha duas vezes seguidas logo após carregar, antes de o modo de segurança do jailbreak começar. Desative se o tweak pausar mesmo sem nenhuma falha.',
-        'Приостанавливает твик, если SpringBoard дважды подряд падает сразу после загрузки, до запуска безопасного режима джейлбрейка. Выключите, если твик приостанавливается, хотя ничего не падало.',
-        '如果 SpringBoard 在加载后立即连续两次失败，会在越狱安全模式启动前暂停插件。如果没有发生崩溃插件却仍被暂停，请关闭此项。',
-        '如果 SpringBoard 在載入後立即連續兩次失敗，會在越獄安全模式啟動前暫停插件。如果沒有當機插件卻仍被暫停，請關閉此項。',
-        'SpringBoard yüklendikten hemen sonra art arda iki kez başarısız olursa, jailbreak’in güvenli modu başlamadan önce tweak’i duraklatır. Hiçbir şey çökmediği hâlde tweak duraklıyorsa kapatın.',
-        'Wstrzymuje tweak, gdy SpringBoard dwa razy z rzędu zawiedzie tuż po załadowaniu, zanim uruchomi się tryb awaryjny jailbreaka. Wyłącz, jeśli tweak się wstrzymuje, choć nic się nie zawiesiło.',
-    ],
-    'Try Again': ['Erneut versuchen', 'Reintentar', 'Réessayer', 'Riprova', '再試行', '다시 시도', 'Opnieuw proberen', 'Tentar novamente', 'Повторить', '重试', '再試一次', 'Tekrar Dene', 'Spróbuj ponownie'],
     'Active': ['Aktiv', 'Activo', 'Actif', 'Attivo', '動作中', '활성', 'Actief', 'Ativo', 'Активен', '运行中', '運作中', 'Etkin', 'Aktywny'],
     'Off': ['Aus', 'Desactivado', 'Désactivé', 'Disattivato', 'オフ', '끔', 'Uit', 'Desativado', 'Выключен', '已关闭', '已關閉', 'Kapalı', 'Wyłączony'],
     'Paused': ['Pausiert', 'En pausa', 'En pause', 'In pausa', '一時停止中', '일시 정지됨', 'Gepauzeerd', 'Pausado', 'Приостановлен', '已暂停', '已暫停', 'Duraklatıldı', 'Wstrzymany'],

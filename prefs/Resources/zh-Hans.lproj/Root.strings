@@ -30,8 +30,6 @@
 	<string>取消</string>
 	<key>Circle</key>
 	<string>圆形</string>
-	<key>Crash Protection</key>
-	<string>崩溃保护</string>
 	<key>Custom</key>
 	<string>自定</string>
 	<key>Custom…</key>
@@ -74,8 +72,6 @@
 	<string>橙色</string>
 	<key>Paused</key>
 	<string>已暂停</string>
-	<key>Pauses the tweak when SpringBoard fails twice in a row right after loading, before the jailbreak’s safe mode starts. Turn it off if the tweak keeps pausing although nothing crashed.</key>
-	<string>如果 SpringBoard 在加载后立即连续两次失败，会在越狱安全模式启动前暂停插件。如果没有发生崩溃插件却仍被暂停，请关闭此项。</string>
 	<key>Pink</key>
 	<string>粉色</string>
 	<key>Portrait on App Switch</key>
@@ -116,8 +112,6 @@
 	<string>轻点取消</string>
 	<key>Teal</key>
 	<string>青色</string>
-	<key>Try Again</key>
-	<string>重试</string>
 	<key>Unsupported</key>
 	<string>不支持</string>
 	<key>Whitelisted Apps</key>
