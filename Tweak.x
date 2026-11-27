@@ -568,6 +568,21 @@ static void CRSyncHoldToScreen(void) {
     CRRequestArbitration();
 }
 
+// SpringBoard reported the screen turning. Turning the phone checks the hold anyway, but an app can turn
+// the screen while the phone stays still (YouTube leaving fullscreen with the phone lying flat), and the
+// hold must follow then too, or the next screen that obeys the phone's orientation (a channel page) turns
+// back to the stale hold. Checked once the screen has settled and at least 1.5 s after the hold moved, so
+// a confirmed rotation still under way isn't taken for the app's own turn.
+static void CRScreenTurned(void) {
+    if (!gStarted || !gHolding) return;
+    static NSUInteger token;
+    NSUInteger mine = ++token;
+    double wait = MAX(0.3, gHeldAt + 1.6 - CFAbsoluteTimeGetCurrent());
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (mine == token) CRSyncHoldToScreen();
+    });
+}
+
 static void CRRelease(void) {
     if (!gHolding) return;
     gHolding = NO;
@@ -1600,6 +1615,7 @@ static NSArray<NSString *> *CRMissing(NSArray<NSArray *> *requirements) {
 - (void)noteInterfaceOrientationChanged:(long long)orientation duration:(double)duration updateMirroredDisplays:(BOOL)mirrored force:(BOOL)force logMessage:(id)message {
     CRTrace(@"-[SpringBoard noteInterfaceOrientationChanged:%lld] %@", orientation, message);
     %orig;
+    CRScreenTurned(); // not only a trace: the hold follows a screen the app turned by itself
 }
 %end
 %end
