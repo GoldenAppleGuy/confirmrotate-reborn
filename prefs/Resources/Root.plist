@@ -121,7 +121,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Auto-Rotate rotates after a delay while a ring fills around the button, in place of Hide After; with Tap to Cancel, a tap keeps the screen as it is. Long press the button to rotate and blacklist the app; swipe it to dismiss.</string>
+			<string>Auto-Rotate rotates after a delay while a ring fills around the button, in place of Hide After; with Tap to Cancel, a tap keeps the screen as it is. Long press the button to rotate and blacklist the app; swipe it to dismiss. Follow App Rotation keeps the orientation an app turns to by itself.</string>
 			<key>label</key>
 			<string>Behavior</string>
 		</dict>
@@ -138,6 +138,20 @@
 			<string>PortraitOnAppSwitch</string>
 			<key>label</key>
 			<string>Portrait on App Switch</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.goldenappleguy.confirmrotatereborn/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.goldenappleguy.confirmrotatereborn</string>
+			<key>key</key>
+			<string>FollowAppRotation</string>
+			<key>label</key>
+			<string>Follow App Rotation</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>

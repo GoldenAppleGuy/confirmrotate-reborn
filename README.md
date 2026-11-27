@@ -9,6 +9,7 @@ Asks before the screen rotates. Turn the phone and a button appears, upright for
 - **Auto-rotate** (optional): a ring fills around the button and the screen rotates by itself after a set delay. With Tap to Cancel, the button reads "Cancel?" and a tap keeps the screen as it is; turning back always cancels.
 - **Gestures**: long press the button to rotate and add the app to the blacklist; swipe it away to dismiss it.
 - **Portrait on app switch** (optional): apps open in portrait, decided before they appear (no visible turn). After any app switch, if the phone is held differently from how the app is shown, the button is offered again.
+- **Follow app rotation** (on by default): when an app turns the screen by itself (YouTube leaving full screen), the tweak keeps that orientation, so the next screen doesn't turn back to the last confirmed one. Off: only a confirmed turn changes it.
 - **Whitelist / blacklist**: limit the tweak to some apps, or let some apps rotate freely. The settings show how many apps each list holds, and the lists keep selected apps at the top.
 - **Always show in**: for apps such as YouTube that handle rotation themselves while declaring portrait only.
 - **Timing**: how long the phone has to stay turned before the button appears (0 to 3 seconds), and how long it stays.

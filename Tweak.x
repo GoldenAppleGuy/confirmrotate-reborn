@@ -296,6 +296,7 @@ static NSInteger gTheme;                  // button look: 0 follows light / dark
 static NSTimeInterval gAutoRotateAfter;   // 0: off
 static BOOL gTapToCancel = YES;           // with auto-rotate: the button reads "Cancel?" and a tap cancels
 static BOOL gHaptics = YES;
+static BOOL gFollowAppRotation = YES; // the hold follows a screen an app turns by itself
 static BOOL gPortraitOnAppSwitch;
 static NSSet<NSString *> *gAlwaysShowApps; // apps that rotate themselves without declaring it
 static NSSet<NSString *> *gWhitelistApps;  // when not empty, the only apps the tweak acts in
@@ -355,6 +356,7 @@ static void CRLoadPrefs(void) {
     CFPreferencesAppSynchronize(CR_PREFS_DOMAIN);
     gEnabled = CRPrefNumber(CFSTR("Enabled"), 1, 0, 1) != 0;
     gPortraitOnAppSwitch = CRPrefNumber(CFSTR("PortraitOnAppSwitch"), 0, 0, 1) != 0;
+    gFollowAppRotation = CRPrefNumber(CFSTR("FollowAppRotation"), 1, 0, 1) != 0;
     gButtonSize = round(CRPrefNumber(CFSTR("ButtonSize"), 56, 44, 96));
     gRoundedSquare = CRPrefNumber(CFSTR("ButtonShape"), 0, 0, 1) == 1;
     gButtonOpacity = round(CRPrefNumber(CFSTR("ButtonOpacity"), 100, 20, 100)) / 100.0;
@@ -506,10 +508,11 @@ static void CRHold(UIInterfaceOrientation orientation) {
 
 // An app can turn the screen by itself (YouTube leaving fullscreen goes back to portrait while the hold
 // is still landscape). The hold then follows what the screen shows, so the next confirm is a real change
-// the app sees. Not within 1.5 s of the hold moving: the screen may still be rotating to it.
+// the app sees. Not within 1.5 s of the hold moving: the screen may still be rotating to it. Off with
+// Follow App Rotation switched off: the hold then only moves when the user confirms.
 static void CRSyncHoldToScreen(void) {
     UIInterfaceOrientation active = CRActiveOrientation();
-    if (!gHolding || active == gHeld || CFAbsoluteTimeGetCurrent() - gHeldAt < 1.5) return;
+    if (!gFollowAppRotation || !gHolding || active == gHeld || CFAbsoluteTimeGetCurrent() - gHeldAt < 1.5) return;
     CRLog(@"screen turned by the app (%ld, held %ld): holding %ld", (long)active, (long)gHeld, (long)active);
     gHeld = active;
     gHeldAt = CFAbsoluteTimeGetCurrent();
@@ -911,8 +914,8 @@ static void CRShow(UIDeviceOrientation device, UIInterfaceOrientation target) {
 }
 
 static void CRLogPrefs(void) {
-    CRLogInfo(@"settings: enabled=%d appSwitch=%d size=%.0f opacity=%.2f color=%@ background=%@ theme=%ld show=%.1f hide=%.0f auto=%.0f cancel=%d haptics=%d always=%@ white=%@ black=%@ (front %@, excluded %d)",
-          gEnabled, gPortraitOnAppSwitch, gButtonSize, gButtonOpacity, [gIconColor isEqualToString:@"Custom"] ? gIconCustomColor : gIconColor,
+    CRLogInfo(@"settings: enabled=%d appSwitch=%d followApp=%d size=%.0f opacity=%.2f color=%@ background=%@ theme=%ld show=%.1f hide=%.0f auto=%.0f cancel=%d haptics=%d always=%@ white=%@ black=%@ (front %@, excluded %d)",
+          gEnabled, gPortraitOnAppSwitch, gFollowAppRotation, gButtonSize, gButtonOpacity, [gIconColor isEqualToString:@"Custom"] ? gIconCustomColor : gIconColor,
           [gBackground isEqualToString:@"Custom"] ? gBackgroundColor : gBackground, (long)gTheme, gShowAfter, gHideAfter, gAutoRotateAfter, gTapToCancel, gHaptics,
           [gAlwaysShowApps.allObjects componentsJoinedByString:@","], [gWhitelistApps.allObjects componentsJoinedByString:@","],
           [gBlacklistApps.allObjects componentsJoinedByString:@","], gFrontBundle, gExcluded);
