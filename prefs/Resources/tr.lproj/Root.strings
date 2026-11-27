@@ -14,8 +14,8 @@
 	<string>Uygulamalar</string>
 	<key>Auto-Rotate</key>
 	<string>Otomatik Döndür</string>
-	<key>Auto-Rotate rotates after a delay while a ring fills around the button, in place of Hide After; with Tap to Cancel, a tap keeps the screen as it is. Long press the button to rotate and blacklist the app; swipe it to dismiss.</key>
-	<string>Otomatik Döndür, düğmenin çevresindeki halka dolunca ekranı döndürür ve “Gizleme Süresi”nin yerini alır. “Dokunarak İptal” açıkken dokunmak ekranı olduğu gibi bırakır. Döndürüp uygulamayı kara listeye eklemek için düğmeye uzun basın; kapatmak için kaydırın.</string>
+	<key>Auto-Rotate rotates after a delay while a ring fills around the button, in place of Hide After; with Tap to Cancel, a tap keeps the screen as it is. Long press the button to rotate and blacklist the app; swipe it to dismiss. Follow App Rotation keeps the orientation an app turns to by itself.</key>
+	<string>Otomatik Döndür, düğmenin çevresindeki halka dolunca ekranı döndürür ve “Gizleme Süresi”nin yerini alır. “Dokunarak İptal” açıkken dokunmak ekranı olduğu gibi bırakır. Döndürüp uygulamayı kara listeye eklemek için düğmeye uzun basın; kapatmak için kaydırın. “Uygulama Dönüşünü İzle”, bir uygulamanın kendi döndüğü yönü korur.</string>
 	<key>Automatic</key>
 	<string>Otomatik</string>
 	<key>Background</key>
@@ -48,6 +48,8 @@
 	<string>Etkin</string>
 	<key>Enter Value</key>
 	<string>Değer Girin</string>
+	<key>Follow App Rotation</key>
+	<string>Uygulama Dönüşünü İzle</string>
 	<key>From %1$@ to %2$@.</key>
 	<string>%1$@ ile %2$@ arası.</string>
 	<key>Green</key>

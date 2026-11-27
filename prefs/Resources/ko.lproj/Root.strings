@@ -14,8 +14,8 @@
 	<string>앱</string>
 	<key>Auto-Rotate</key>
 	<string>자동 회전</string>
-	<key>Auto-Rotate rotates after a delay while a ring fills around the button, in place of Hide After; with Tap to Cancel, a tap keeps the screen as it is. Long press the button to rotate and blacklist the app; swipe it to dismiss.</key>
-	<string>자동 회전은 버튼 주위의 링이 채워지면 회전하며, ‘숨기기까지’ 대신 사용됩니다. ‘탭하여 취소’를 켜면 탭할 때 화면이 그대로 유지됩니다. 버튼을 길게 누르면 회전하고 앱을 블랙리스트에 추가하며, 쓸어 넘기면 닫힙니다.</string>
+	<key>Auto-Rotate rotates after a delay while a ring fills around the button, in place of Hide After; with Tap to Cancel, a tap keeps the screen as it is. Long press the button to rotate and blacklist the app; swipe it to dismiss. Follow App Rotation keeps the orientation an app turns to by itself.</key>
+	<string>자동 회전은 버튼 주위의 링이 채워지면 회전하며, ‘숨기기까지’ 대신 사용됩니다. ‘탭하여 취소’를 켜면 탭할 때 화면이 그대로 유지됩니다. 버튼을 길게 누르면 회전하고 앱을 블랙리스트에 추가하며, 쓸어 넘기면 닫힙니다. ‘앱 회전 따르기’는 앱이 스스로 회전한 방향을 유지합니다.</string>
 	<key>Automatic</key>
 	<string>자동</string>
 	<key>Background</key>
@@ -48,6 +48,8 @@
 	<string>활성화</string>
 	<key>Enter Value</key>
 	<string>값 입력</string>
+	<key>Follow App Rotation</key>
+	<string>앱 회전 따르기</string>
 	<key>From %1$@ to %2$@.</key>
 	<string>%1$@~%2$@</string>
 	<key>Green</key>
