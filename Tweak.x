@@ -519,18 +519,33 @@ static void CRSyncHoldToScreen(void) {
     CRRequestArbitration();
 }
 
+static BOOL CRInterfaceOrientationFor(UIDeviceOrientation device, UIInterfaceOrientation *out);
+
 // SpringBoard reported the screen turning. Turning the phone checks the hold anyway, but an app can turn
 // the screen while the phone stays still (YouTube leaving fullscreen with the phone lying flat), and the
 // hold must follow then too, or the next screen that obeys the phone's orientation (a channel page) turns
-// back to the stale hold. Checked once the screen has settled and at least 1.5 s after the hold moved, so
-// a confirmed rotation still under way isn't taken for the app's own turn.
+// back to the stale hold. It follows only when the turn agrees with the phone: lying flat, or held the
+// way the app turned. Held the other way, the app's turn is a detour (a portrait-only screen while the
+// phone is in landscape), and the confirmed hold stays, so coming back restores it. Checked once the
+// screen has settled and at least 1.5 s after the hold moved, so a confirmed rotation still under way
+// isn't taken for the app's own turn.
 static void CRScreenTurned(void) {
-    if (!gStarted || !gHolding) return;
+    if (!gStarted || !gHolding || !gFollowAppRotation) return;
     static NSUInteger token;
     NSUInteger mine = ++token;
     double wait = MAX(0.3, gHeldAt + 1.6 - CFAbsoluteTimeGetCurrent());
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (mine == token) CRSyncHoldToScreen();
+        if (mine != token || !gHolding || gExcluded) return;
+        UIInterfaceOrientation active = CRActiveOrientation();
+        if (active == gHeld || CFAbsoluteTimeGetCurrent() - gHeldAt < 1.5) return;
+        UIInterfaceOrientation held;
+        if (CRInterfaceOrientationFor(gRawDevice, &held) &&
+            UIInterfaceOrientationIsLandscape(held) != UIInterfaceOrientationIsLandscape(active)) {
+            CRLog(@"screen turned by the app (%ld) against the phone (%ld): keeping hold %ld", (long)active, (long)held, (long)gHeld);
+            return;
+        }
+        CRSyncHoldToScreen();
+        [[CRController shared] evaluate]; // offers or hides the button for the screen as it is now
     });
 }
 
