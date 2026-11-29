@@ -1420,6 +1420,9 @@ static id CRInputsWithOrientation(id inputs, long long orientation) {
 // iOS 16: the traits pipeline exists, but a turn reaches the pipeline manager here and goes straight on to
 // SpringBoard's orientation update, without new -inputs. The physical orientation is recorded; while
 // holding, the held orientation is passed on instead, so the screen stays put.
+static BOOL CRRemoteAnnounced(long long orientation);
+static BOOL CRRemoteOrientation(long long orientation);
+
 %group PipelineEvents
 %hook SBTraitsEmbeddedDisplayPipelineManager
 - (void)accelerometer:(id)accelerometer didChangeDeviceOrientation:(long long)orientation {
@@ -1429,6 +1432,12 @@ static id CRInputsWithOrientation(id inputs, long long orientation) {
         return;
     }
     if (accelerometer) gAccelerometer = accelerometer;
+    // RemoteCompanion's Set Orientation and Rotate Screen turn the screen through here on iOS 16, and say
+    // so first: the hold moves there, as for a confirmed turn, instead of the call being taken for the phone
+    if (CRRemoteAnnounced(orientation)) {
+        if (!CRRemoteOrientation(orientation)) %orig; // not holding: it goes through as it is
+        return;
+    }
     if (orientation != gRawDevice) {
         gRawDevice = (UIDeviceOrientation)orientation;
         dispatch_async(dispatch_get_main_queue(), ^{ [[CRController shared] deviceOrientationChanged]; });
@@ -1636,6 +1645,44 @@ static BOOL CRRemoteOrientation(long long orientation) {
     return YES;
 }
 
+// RemoteCompanion (4.7 and later) announces each Set Orientation / Rotate Screen turn before making it:
+// the notification's state holds the orientation (low 8 bits) and a count above it. Read straight from the
+// state inside SpringBoard, so the iOS 16 hook above can tell RemoteCompanion's call from the phone's
+// during the call; the posted notification moves the hold on the other iOS versions.
+#define CR_RC_ORIENTATION "com.saihgupr.remotecompanion/orientation"
+static int gRCOrientationToken = -1;
+static uint64_t gRCOrientationSeen;
+
+static BOOL CRRemoteRequest(long long *orientation) { // a new request since the last one seen
+    if (gRCOrientationToken == -1 && notify_register_check(CR_RC_ORIENTATION, &gRCOrientationToken) != NOTIFY_STATUS_OK) {
+        gRCOrientationToken = -1;
+        return NO;
+    }
+    uint64_t state = 0;
+    if (notify_get_state(gRCOrientationToken, &state) != NOTIFY_STATUS_OK) return NO;
+    uint64_t count = state >> 8;
+    if (count == 0 || count == gRCOrientationSeen) return NO;
+    gRCOrientationSeen = count;
+    *orientation = (long long)(state & 0xff);
+    return YES;
+}
+
+static BOOL CRRemoteAnnounced(long long orientation) {
+    long long requested = 0;
+    uint64_t seen = gRCOrientationSeen;
+    if (!CRRemoteRequest(&requested)) return NO;
+    if (requested == orientation) return YES;
+    gRCOrientationSeen = seen; // a different orientation: not this call
+    return NO;
+}
+
+static void CRRemoteAnnouncedCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef info) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        long long requested = 0;
+        if (CRRemoteRequest(&requested)) CRRemoteOrientation(requested);
+    });
+}
+
 // Rotation test hooks (log only)
 %group TraceDeviceOrientationChanged
 %hook SpringBoard
@@ -1819,6 +1866,8 @@ static void CRInstallTraceHooks(void) {
         CRWriteStatus(@"active", method, optionalMissing);
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, CRPrefsChangedCallback,
                                         CFSTR(CR_PREFS_CHANGED), NULL, CFNotificationSuspensionBehaviorCoalesce);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, CRRemoteAnnouncedCallback,
+                                        CFSTR(CR_RC_ORIENTATION), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [[CRController shared] start];
             CRListenForCommands();
