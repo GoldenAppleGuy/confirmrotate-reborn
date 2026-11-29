@@ -9,7 +9,7 @@
       "views": [
         {
           "class": "DepictionMarkdownView",
-          "markdown": "Asks before the screen rotates. Turn the phone and a button appears, upright for the way you are now holding it; tap it and the screen rotates.\n\n- **Only when it can rotate**: no button for apps that don't support the new orientation, or on the home and lock screens.\n- **Auto-rotate** (optional): the screen rotates by itself after a delay while a ring fills around the button; with Tap to Cancel, a tap keeps the screen as it is.\n- **Gestures**: long press the button to rotate and blacklist the app; swipe it away to dismiss it.\n- **Portrait on app switch** (optional): apps open in portrait. After any app switch, the button is offered again if the phone is held differently.\n- **Whitelist, blacklist and Always Show In** app lists.\n- **Timing**: how long the phone has to stay turned before the button appears, and how long it stays.\n- **Appearance**: circle or rounded square, light, dark or automatic, any icon and background color, size, opacity and position, with a live preview.\n- **Control Center toggle** (needs CCSupport).\n- **Diagnostics**: Share Log creates a report for bug reports.\n- Translated into 13 languages.\n\nThe system rotation lock still wins: while it is on, nothing changes."
+          "markdown": "Asks before the screen rotates. Turn the phone and a button appears, upright for the way you are now holding it; tap it and the screen rotates.\n\n- **Only when it can rotate**: no button for apps that don't support the new orientation, or on the home and lock screens.\n- **Auto-rotate** (optional): the screen rotates by itself after a delay while a ring fills around the button; with Tap to Cancel, a tap keeps the screen as it is.\n- **Gestures**: long press the button to rotate and blacklist the app; swipe it away to dismiss it.\n- **Portrait on app switch** (optional): apps open in portrait. After any app switch, the button is offered again if the phone is held differently.\n- **Follow app rotation**: when an app turns the screen by itself, the tweak keeps that orientation, unless the phone is held the other way.\n- **Whitelist, blacklist and Always Show In** app lists.\n- **Timing**: how long the phone has to stay turned before the button appears, and how long it stays.\n- **Appearance**: circle or rounded square, light, dark or automatic, any icon and background color, size, opacity and position, with a live preview.\n- **Control Center toggle** (needs CCSupport).\n- **Diagnostics**: Share Log creates a report for bug reports.\n- Translated into 13 languages.\n\nThe system rotation lock still wins: while it is on, nothing changes."
         },
         {
           "class": "DepictionSeparatorView"
@@ -44,6 +44,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.1.2",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Follow App Rotation (on by default): when an app turns the screen by itself, such as YouTube leaving full screen, that orientation is kept. Before, the next screen in the app could turn back to the old orientation.\n- New setting: Follow App Rotation, under Behavior."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.1.1",
