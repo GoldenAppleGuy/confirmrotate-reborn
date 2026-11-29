@@ -507,16 +507,6 @@
 			<key>label</key>
 			<string>Share Log</string>
 		</dict>
-		<dict>
-			<key>action</key>
-			<string>tryAgain:</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>id</key>
-			<string>TryAgain</string>
-			<key>label</key>
-			<string>Try Again</string>
-		</dict>
 	</array>
 	<key>title</key>
 	<string>ConfirmRotate Reborn</string>

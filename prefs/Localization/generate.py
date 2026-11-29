@@ -136,7 +136,6 @@ ROOT = {
     'Status': ['Status', 'Estado', 'État', 'Stato', '状態', '상태', 'Status', 'Estado', 'Состояние', '状态', '狀態', 'Durum', 'Stan'],
     'Detailed Logging': ['Detailliertes Protokoll', 'Registro detallado', 'Journal détaillé', 'Registro dettagliato', '詳細なログ', '상세 로그', 'Gedetailleerd log', 'Registro detalhado', 'Подробный журнал', '详细日志', '詳細記錄', 'Ayrıntılı Günlük', 'Szczegółowy dziennik'],
     'Share Log': ['Protokoll teilen', 'Compartir registro', 'Partager le journal', 'Condividi registro', 'ログを共有', '로그 공유', 'Log delen', 'Compartilhar registro', 'Поделиться журналом', '共享日志', '分享記錄', 'Günlüğü Paylaş', 'Udostępnij dziennik'],
-    'Try Again': ['Erneut versuchen', 'Reintentar', 'Réessayer', 'Riprova', '再試行', '다시 시도', 'Opnieuw proberen', 'Tentar novamente', 'Повторить', '重试', '再試一次', 'Tekrar Dene', 'Spróbuj ponownie'],
     'Active': ['Aktiv', 'Activo', 'Actif', 'Attivo', '動作中', '활성', 'Actief', 'Ativo', 'Активен', '运行中', '運作中', 'Etkin', 'Aktywny'],
     'Off': ['Aus', 'Desactivado', 'Désactivé', 'Disattivato', 'オフ', '끔', 'Uit', 'Desativado', 'Выключен', '已关闭', '已關閉', 'Kapalı', 'Wyłączony'],
     'Paused': ['Pausiert', 'En pausa', 'En pause', 'In pausa', '一時停止中', '일시 정지됨', 'Gepauzeerd', 'Pausado', 'Приостановлен', '已暂停', '已暫停', 'Duraklatıldı', 'Wstrzymany'],

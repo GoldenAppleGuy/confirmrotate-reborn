@@ -80,19 +80,32 @@ iOS 15 has no such pipeline: every orientation change reaches SpringBoard throug
 
 The Diagnostics section in settings:
 
-- **Status**: Active, Off, Paused, Unsupported (no known way to hook this iOS version) or Not Running.
+- **Status**: Active, Off, Paused (by a Pause command), Unsupported (no known way to hook this iOS version) or Not Running.
 - **Detailed Logging**: logs every turn, button and app switch, not just startup and errors.
 - **Record Rotation Test**: for 30 seconds, logs what SpringBoard itself does while the phone is turned, and whether the pipeline is receiving turns.
-- **Share Log**: a report for bug reports with the log, settings, device, iOS version, jailbreak type and support packages (not the list of installed tweaks), plus the latest SpringBoard crash report and a one-time survey of SpringBoard's rotation classes.
-- **Try Again**: shown when the crash guard has paused the tweak.
-
-Crash guard: if SpringBoard restarts twice in a row within 30 seconds of the tweak loading, the tweak pauses itself on the next start instead of hooking anything, so it can't cause a respring loop. Try Again clears it.
+- **Share Log**: a report for bug reports with the log, settings, device, iOS version, jailbreak type and support packages (not the list of installed tweaks; app lists only as counts, and app IDs in the log replaced with `<app>`), plus the latest SpringBoard crash report and a one-time survey of SpringBoard's rotation classes.
 
 Files are in `/var/mobile/Documents/ConfirmRotateReborn/`.
 
 ## Settings
 
 Stored in the `com.goldenappleguy.confirmrotatereborn` domain.
+
+## RemoteCompanion
+
+The package includes an add-on for [RemoteCompanion](https://github.com/saihgupr/remotecompanion): actions (turn on or off, rotate, pause, resume, blacklist the current app, hide the button), conditions, triggers (button shown or tapped, screen rotated) and the main settings. They work through Darwin notifications, which other tools can use too:
+
+| Notification (`com.goldenappleguy.confirmrotatereborn/…`) | State |
+| --- | --- |
+| `set.enabled` | 0 off, 1 on, 2 toggle |
+| `rotate` | 0 as the phone is held, 1 portrait, 2 landscape |
+| `pause` | minutes (0: until the next app switch); `resume` ends it |
+| `set.blacklist` | front app: 0 remove, 1 add, 2 toggle |
+| `hide` | hides the button |
+
+The tweak posts `enabled` (0 off, 1 on, 2 paused) and `showing` (0 or 1) with the state kept, and `button` (1 shown, 2 tapped, 3 auto-rotated, 4 dismissed, 5 hidden), `rotated` (1 portrait, 2 landscape) and `result` (the reply to a command) as events. Any app can post a Darwin notification, so any app can send these commands.
+
+RemoteCompanion's own Set Orientation and Rotate Screen actions work too: the tweak keeps the orientation they turn to, as if the button had been tapped. When the phone itself has just turned to that orientation, the button is offered as usual.
 
 ## License
 

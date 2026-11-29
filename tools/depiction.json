@@ -9,7 +9,7 @@
       "views": [
         {
           "class": "DepictionMarkdownView",
-          "markdown": "Asks before the screen rotates. Turn the phone and a button appears, upright for the way you are now holding it; tap it and the screen rotates.\n\n- **Only when it can rotate**: no button for apps that don't support the new orientation, or on the home and lock screens.\n- **Auto-rotate** (optional): the screen rotates by itself after a delay while a ring fills around the button; with Tap to Cancel, a tap keeps the screen as it is.\n- **Gestures**: long press the button to rotate and blacklist the app; swipe it away to dismiss it.\n- **Portrait on app switch** (optional): apps open in portrait. After any app switch, the button is offered again if the phone is held differently.\n- **Follow app rotation**: when an app turns the screen by itself, the tweak keeps that orientation, unless the phone is held the other way.\n- **Whitelist, blacklist and Always Show In** app lists.\n- **Timing**: how long the phone has to stay turned before the button appears, and how long it stays.\n- **Appearance**: circle or rounded square, light, dark or automatic, any icon and background color, size, opacity and position, with a live preview.\n- **Control Center toggle** (needs CCSupport).\n- **Diagnostics**: Share Log creates a report for bug reports.\n- Translated into 13 languages.\n\nThe system rotation lock still wins: while it is on, nothing changes."
+          "markdown": "Asks before the screen rotates. Turn the phone and a button appears, upright for the way you are now holding it; tap it and the screen rotates.\n\n- **Only when it can rotate**: no button for apps that don't support the new orientation, or on the home and lock screens.\n- **Auto-rotate** (optional): the screen rotates by itself after a delay while a ring fills around the button; with Tap to Cancel, a tap keeps the screen as it is.\n- **Gestures**: long press the button to rotate and blacklist the app; swipe it away to dismiss it.\n- **Portrait on app switch** (optional): apps open in portrait. After any app switch, the button is offered again if the phone is held differently.\n- **Follow app rotation**: when an app turns the screen by itself, the tweak keeps that orientation, unless the phone is held the other way.\n- **Whitelist, blacklist and Always Show In** app lists.\n- **Timing**: how long the phone has to stay turned before the button appears, and how long it stays.\n- **Appearance**: circle or rounded square, light, dark or automatic, any icon and background color, size, opacity and position, with a live preview.\n- **Control Center toggle** (needs CCSupport).\n- **RemoteCompanion add-on**: actions, conditions and triggers for the button and the screen, plus the main settings. RemoteCompanion's Set Orientation and Rotate Screen actions work with the tweak.\n- **Diagnostics**: Share Log creates a report for bug reports.\n- Translated into 13 languages.\n\nThe system rotation lock still wins: while it is on, nothing changes."
         },
         {
           "class": "DepictionSeparatorView"
@@ -44,6 +44,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.2.0",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- RemoteCompanion add-on: actions to turn the tweak on or off, rotate, pause, resume, blacklist the current app and hide the button; conditions; triggers for the button and for screen rotation; the main settings.\n- RemoteCompanion's Set Orientation and Rotate Screen actions now turn the screen, and the tweak keeps that orientation.\n- Status shows Paused while a Pause action is in effect.\n- Share Log lists apps only as counts and leaves out app IDs.\n- The crash guard is removed, along with Crash Protection and Try Again."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.1.2",

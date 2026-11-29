@@ -1,0 +1,553 @@
+{
+  "api": 1,
+  "id": "confirmrotate",
+  "name": "ConfirmRotate Reborn",
+  "icon": "confirmrotate.png",
+  "requires": [
+    "/Library/MobileSubstrate/DynamicLibraries/ConfirmRotateReborn.dylib"
+  ],
+  "actions": [
+    {
+      "command": "turn",
+      "name": "Turn On or Off",
+      "icon": "power",
+      "options": [
+        {
+          "id": "mode",
+          "title": "ConfirmRotate",
+          "choices": [
+            {
+              "word": "toggle",
+              "label": "Toggle"
+            },
+            {
+              "word": "on",
+              "label": "On"
+            },
+            {
+              "word": "off",
+              "label": "Off"
+            }
+          ]
+        }
+      ],
+      "run": [
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.enabled",
+          "state": 2,
+          "if": {
+            "var": "mode",
+            "unset": true
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.enabled",
+          "state": 2,
+          "if": {
+            "var": "mode",
+            "is": "toggle"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.enabled",
+          "state": 1,
+          "if": {
+            "var": "mode",
+            "is": "on"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.enabled",
+          "state": 0,
+          "if": {
+            "var": "mode",
+            "is": "off"
+          }
+        }
+      ],
+      "banner": {
+        "await": "com.goldenappleguy.confirmrotatereborn/result",
+        "states": {
+          "10": "Off",
+          "11": "On"
+        },
+        "timeout": 3
+      }
+    },
+    {
+      "command": "rotate",
+      "name": "Rotate",
+      "icon": "rotate.right",
+      "options": [
+        {
+          "id": "to",
+          "title": "Orientation",
+          "choices": [
+            {
+              "word": "held",
+              "label": "As Held"
+            },
+            {
+              "word": "portrait",
+              "label": "Portrait"
+            },
+            {
+              "word": "landscape",
+              "label": "Landscape"
+            }
+          ]
+        }
+      ],
+      "run": [
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/rotate",
+          "state": 0,
+          "if": {
+            "var": "to",
+            "unset": true
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/rotate",
+          "state": 0,
+          "if": {
+            "var": "to",
+            "is": "held"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/rotate",
+          "state": 1,
+          "if": {
+            "var": "to",
+            "is": "portrait"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/rotate",
+          "state": 2,
+          "if": {
+            "var": "to",
+            "is": "landscape"
+          }
+        }
+      ],
+      "banner": {
+        "await": "com.goldenappleguy.confirmrotatereborn/result",
+        "states": {
+          "1": "Rotated",
+          "2": "No Change",
+          "3": "Not Supported",
+          "4": "Inactive"
+        },
+        "timeout": 3
+      }
+    },
+    {
+      "command": "pause",
+      "name": "Pause",
+      "icon": "pause.circle.fill",
+      "options": [
+        {
+          "id": "duration",
+          "title": "Duration",
+          "choices": [
+            {
+              "word": "15",
+              "label": "15 Minutes"
+            },
+            {
+              "word": "30",
+              "label": "30 Minutes"
+            },
+            {
+              "word": "60",
+              "label": "1 Hour"
+            },
+            {
+              "word": "120",
+              "label": "2 Hours"
+            },
+            {
+              "word": "switch",
+              "label": "Until App Switch"
+            }
+          ]
+        }
+      ],
+      "run": [
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/pause",
+          "state": 30,
+          "if": {
+            "var": "duration",
+            "unset": true
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/pause",
+          "state": 15,
+          "if": {
+            "var": "duration",
+            "is": "15"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/pause",
+          "state": 30,
+          "if": {
+            "var": "duration",
+            "is": "30"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/pause",
+          "state": 60,
+          "if": {
+            "var": "duration",
+            "is": "60"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/pause",
+          "state": 120,
+          "if": {
+            "var": "duration",
+            "is": "120"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/pause",
+          "state": 0,
+          "if": {
+            "var": "duration",
+            "is": "switch"
+          }
+        }
+      ],
+      "banner": {
+        "await": "com.goldenappleguy.confirmrotatereborn/result",
+        "states": {
+          "8": "Paused",
+          "10": "Off"
+        },
+        "timeout": 3
+      }
+    },
+    {
+      "command": "resume",
+      "name": "Resume",
+      "icon": "play.circle.fill",
+      "run": [
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/resume"
+        }
+      ],
+      "banner": {
+        "await": "com.goldenappleguy.confirmrotatereborn/result",
+        "states": {
+          "9": "Resumed",
+          "10": "Off",
+          "11": "On"
+        },
+        "timeout": 3
+      }
+    },
+    {
+      "command": "blacklist",
+      "name": "Blacklist Current App",
+      "icon": "nosign",
+      "options": [
+        {
+          "id": "mode",
+          "title": "Current App",
+          "choices": [
+            {
+              "word": "toggle",
+              "label": "Toggle"
+            },
+            {
+              "word": "add",
+              "label": "Add"
+            },
+            {
+              "word": "remove",
+              "label": "Remove"
+            }
+          ]
+        }
+      ],
+      "run": [
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.blacklist",
+          "state": 2,
+          "if": {
+            "var": "mode",
+            "unset": true
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.blacklist",
+          "state": 2,
+          "if": {
+            "var": "mode",
+            "is": "toggle"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.blacklist",
+          "state": 1,
+          "if": {
+            "var": "mode",
+            "is": "add"
+          }
+        },
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/set.blacklist",
+          "state": 0,
+          "if": {
+            "var": "mode",
+            "is": "remove"
+          }
+        }
+      ],
+      "banner": {
+        "await": "com.goldenappleguy.confirmrotatereborn/result",
+        "states": {
+          "5": "Added to Blacklist",
+          "6": "Removed from Blacklist",
+          "7": "No App Open"
+        },
+        "timeout": 3
+      }
+    },
+    {
+      "command": "hide",
+      "name": "Hide Button",
+      "icon": "eye.slash",
+      "run": [
+        {
+          "notify": "com.goldenappleguy.confirmrotatereborn/hide"
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "status",
+      "name": "ConfirmRotate",
+      "type": "choice",
+      "notifyState": "com.goldenappleguy.confirmrotatereborn/enabled",
+      "choices": {
+        "0": "Off",
+        "1": "On",
+        "2": "Paused"
+      }
+    },
+    {
+      "id": "button",
+      "name": "Rotate Button",
+      "icon": "rectangle.on.rectangle",
+      "type": "choice",
+      "notifyState": "com.goldenappleguy.confirmrotatereborn/showing",
+      "choices": {
+        "0": "Hidden",
+        "1": "Shown"
+      }
+    }
+  ],
+  "events": [
+    {
+      "notify": "com.goldenappleguy.confirmrotatereborn/button",
+      "trigger": {
+        "id": "button",
+        "name": "Rotate Button",
+        "icon": "rectangle.on.rectangle",
+        "states": {
+          "1": "Shown",
+          "2": "Tapped",
+          "3": "Auto-Rotated",
+          "4": "Dismissed",
+          "5": "Hidden"
+        }
+      }
+    },
+    {
+      "notify": "com.goldenappleguy.confirmrotatereborn/rotated",
+      "trigger": {
+        "id": "rotated",
+        "name": "Screen Rotated",
+        "icon": "rotate.right",
+        "states": {
+          "1": "Portrait",
+          "2": "Landscape"
+        }
+      }
+    },
+    {
+      "notify": "com.goldenappleguy.confirmrotatereborn/enabled",
+      "trigger": {
+        "id": "status",
+        "name": "ConfirmRotate Status",
+        "icon": "power",
+        "states": {
+          "0": "Off",
+          "1": "On",
+          "2": "Paused"
+        }
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "enabled",
+      "title": "Enabled",
+      "type": "switch",
+      "default": true,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "Enabled",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "portrait_on_switch",
+      "title": "Portrait on App Switch",
+      "type": "switch",
+      "default": false,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "PortraitOnAppSwitch",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "auto_rotate",
+      "title": "Auto-Rotate",
+      "type": "switch",
+      "default": false,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "AutoRotate",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "auto_rotate_after",
+      "title": "Auto-Rotate After",
+      "type": "number",
+      "min": 1,
+      "max": 10,
+      "unit": "s",
+      "default": 3,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "AutoRotateAfter",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "tap_to_cancel",
+      "title": "Tap to Cancel",
+      "type": "switch",
+      "default": true,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "TapToCancel",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "show_after",
+      "title": "Show After",
+      "type": "number",
+      "min": 0,
+      "max": 3,
+      "step": 0.1,
+      "unit": "s",
+      "default": 0.3,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "ShowAfter",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "hide_after",
+      "title": "Hide After",
+      "type": "number",
+      "min": 1,
+      "max": 15,
+      "unit": "s",
+      "default": 5,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "HideAfter",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "haptics",
+      "title": "Haptic Feedback",
+      "type": "switch",
+      "default": true,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "Haptics",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "shape",
+      "title": "Shape",
+      "type": "choice",
+      "default": 0,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Circle"
+        },
+        {
+          "value": 1,
+          "label": "Rounded Square"
+        }
+      ],
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "ButtonShape",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "theme",
+      "title": "Theme",
+      "type": "choice",
+      "default": 0,
+      "choices": [
+        {
+          "value": 0,
+          "label": "Automatic"
+        },
+        {
+          "value": 1,
+          "label": "Light"
+        },
+        {
+          "value": 2,
+          "label": "Dark"
+        }
+      ],
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "Theme",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "size",
+      "title": "Size",
+      "type": "number",
+      "min": 44,
+      "max": 96,
+      "step": 4,
+      "unit": "pt",
+      "default": 56,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "ButtonSize",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    },
+    {
+      "id": "opacity",
+      "title": "Opacity",
+      "type": "number",
+      "min": 20,
+      "max": 100,
+      "step": 10,
+      "unit": "%",
+      "default": 100,
+      "domain": "com.goldenappleguy.confirmrotatereborn",
+      "key": "ButtonOpacity",
+      "notify": "com.goldenappleguy.confirmrotatereborn/changed"
+    }
+  ]
+}
