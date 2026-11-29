@@ -286,6 +286,7 @@ static NSUInteger gHideToken;  // pending auto-hide
 static NSUInteger gAutoToken;  // pending auto-rotate
 static BOOL gHolding;
 static UIDeviceOrientation gRawDevice; // physical orientation, as the traits pipeline receives it before the lock
+static CFAbsoluteTime gRawDeviceAt;    // when the physical orientation last changed
 static __weak SBTraitsPipelineManager *gPipelineManager; // iOS 17 traits pipeline that decides orientation
 static UIInterfaceOrientation gHeld;
 static CFAbsoluteTime gHeldAt;   // when the hold last moved
@@ -1080,6 +1081,7 @@ static NSString *CRCurrentFrontBundle(void) {
 
 - (void)deviceOrientationChanged {
     if (!gStarted) return;
+    gRawDeviceAt = CFAbsoluteTimeGetCurrent();
     CRLog(@"physical orientation %ld", (long)gRawDevice);
     // Wait Show After before showing the button (0.3 s by default). iOS already filters out the in-between
     // orientations of a turn, apart from flat ones, which are ignored.
@@ -1609,6 +1611,31 @@ static NSArray<NSString *> *CRMissing(NSArray<NSArray *> *requirements) {
     return missing;
 }
 
+// RemoteCompanion asked SpringBoard to turn the screen (Set Orientation, Rotate Screen). That's a choice
+// made on purpose, like tapping the button, so the hold moves there and the button goes away. Not when
+// the tweak isn't holding anyway (off, the user's lock, an excluded app), or when the front app can't show
+// that orientation. RemoteCompanion also hands the screen back to the sensor with the same call when the
+// phone turns after a Set Orientation: a request for the orientation the phone just turned to is that,
+// and is left to the button like any other turn. YES when the hold moved.
+static BOOL CRRemoteOrientation(long long orientation) {
+    if (![NSThread isMainThread] || !gStarted || !CREnabled() || CRUserLocked() || gExcluded) return NO;
+    UIInterfaceOrientation target;
+    if (!CRInterfaceOrientationFor((UIDeviceOrientation)orientation, &target)) return NO;
+    if (orientation == gRawDevice && CFAbsoluteTimeGetCurrent() - gRawDeviceAt < 2.0) {
+        CRLog(@"RemoteCompanion: %lld follows the phone's turn: left to the button", orientation);
+        return NO;
+    }
+    if (!CRFrontAppSupports(target)) {
+        CRLog(@"RemoteCompanion: %ld not supported here: keeping hold %ld", (long)target, (long)gHeld);
+        return NO;
+    }
+    CRLog(@"RemoteCompanion: rotate to %ld", (long)target);
+    gToken++; // a button check already waiting for a turn is out of date
+    CRHide(YES);
+    CRHold(target);
+    return YES;
+}
+
 // Rotation test hooks (log only)
 %group TraceDeviceOrientationChanged
 %hook SpringBoard
@@ -1623,6 +1650,14 @@ static NSArray<NSString *> *CRMissing(NSArray<NSArray *> *requirements) {
 %hook SpringBoard
 - (void)_setDeviceOrientation:(long long)orientation animated:(BOOL)animated logMessage:(id)message {
     CRTrace(@"-[SpringBoard _setDeviceOrientation:%lld animated:%d] %@", orientation, animated, message);
+    // Not only a trace: RemoteCompanion's Set Orientation and Rotate Screen actions turn the screen
+    // through here. Asked for on purpose, so it becomes the hold instead of being held back.
+    if ([message isKindOfClass:[NSString class]] && [message isEqualToString:@"RemoteCompanion"] && CRRemoteOrientation(orientation)) {
+        gPassing = YES; // iOS 15/16 paths: let it through, and don't take it for a physical turn
+        %orig;
+        gPassing = NO;
+        return;
+    }
     %orig;
 }
 %end
